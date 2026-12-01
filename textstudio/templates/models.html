@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from '_ui.html' import icon, csrf_field, page_head, genre_options, entity_options, lengths, genre_badge, empty, date_label %}
+{% from '_ui.html' import icon, csrf_field, page_head, genre_options, entity_options, genre_badge, empty, date_label %}
 {% block title %}Модели · TextStudio{% endblock %}
 {% block topbar %}Модели{% endblock %}
 {% macro profile_form(item=none) %}
@@ -9,7 +9,7 @@
     <label class="field">Описание<textarea name="description" maxlength="1000" rows="3">{{ item.description if item else '' }}</textarea></label>
     <div class="form-grid">
         <label class="field">Жанр<select name="genre">{{ genre_options(genres, item.genre if item else 'general') }}</select></label>
-        <label class="field">Максимальная длина<select name="length">{{ lengths(item.length if item else 95) }}</select></label>
+        <label class="field">Максимальная длина, слов<input name="length" type="number" min="20" max="300" step="1" value="{{ item.length if item else 95 }}" required></label>
         <label class="field">Температура<input name="temperature" type="number" min="0.2" max="2" step="0.01" value="{{ item.temperature if item else '0.85' }}" required></label>
         <label class="field">Порядок n-грамм<input name="order" type="number" min="2" max="5" step="1" value="{{ item.order|default(3) if item else 3 }}" required></label>
         <label class="field">Top-k<input name="top_k" type="number" min="1" max="80" step="1" value="{{ item.top_k|default(18) if item else 18 }}" required></label>

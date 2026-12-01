@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from '_ui.html' import icon, csrf_field, page_head, genre_options, entity_options, lengths %}
+{% from '_ui.html' import icon, csrf_field, page_head, genre_options, entity_options %}
 {% block title %}Генератор · TextStudio{% endblock %}
 {% block topbar %}Генератор{% endblock %}
 {% block content %}
@@ -12,8 +12,8 @@
         <section class="card form-card">
             <header class="card-head"><div><h2>Тема и подсказка</h2><p>Уточните аудиторию, цель или требования к тексту.</p></div><div class="square-icon">{{ icon('spark') }}</div></header>
             <div class="form-content stack-form">
-                <label class="field">Заголовок <span class="field-optional">необязательно</span><input name="title" maxlength="150" value="{{ values.get('title', '') }}" placeholder="Например, план рабочей недели"></label>
-                <label class="field">Запрос <span class="required" aria-hidden="true">*</span>
+                <label class="field"><span>Заголовок <span class="field-optional">необязательно</span></span><input name="title" maxlength="150" value="{{ values.get('title', '') }}" placeholder="Например, план рабочей недели"></label>
+                <label class="field"><span>Запрос <span class="required" aria-hidden="true">*</span></span>
                     <textarea name="prompt" id="generator-prompt" rows="6" maxlength="500" required aria-describedby="prompt-counter" data-length-counter="prompt-counter" placeholder="Напишите, о чём должен быть текст.">{{ values.get('prompt', '') }}</textarea>
                     <span class="field-end"><span>Текст запроса используется для подбора начального контекста.</span><span id="prompt-counter">{{ values.get('prompt', '')|length }}/500</span></span>
                 </label>
@@ -57,7 +57,7 @@
             <header class="card-head"><div><h2>Параметры модели</h2><p>Настройте длину и случайность.</p></div><div class="square-icon tone-blue">{{ icon('sliders') }}</div></header>
             <div class="form-content stack-form">
                 <label class="field">Жанр<select name="genre" id="generator-genre">{{ genre_options(genres, values.get('genre', preferences.get('default_genre', 'general'))) }}</select></label>
-                <label class="field">Максимальная длина<select name="length" id="generator-length">{{ lengths(values.get('length', preferences.get('default_length', 95))) }}</select></label>
+                <label class="field">Максимальная длина, слов<input name="length" id="generator-length" type="number" min="20" max="300" step="1" value="{{ values.get('length', preferences.get('default_length', 95)) }}" required></label>
                 {% set temperature = values.get('temperature', preferences.get('default_temperature', 0.85)) %}
                 <label class="field">
                     <span class="field-end"><span>Температура</span><output id="temperature-value" for="generator-temperature">{{ temperature }}</output></span>
@@ -70,7 +70,7 @@
                         <label class="field">Порядок n-грамм<input type="number" name="order" id="generator-order" min="2" max="5" step="1" value="{{ values.get('order', 3) }}"></label>
                         <label class="field">Top-k<input type="number" name="top_k" id="generator-top-k" min="1" max="80" step="1" value="{{ values.get('top_k', 18) }}"></label>
                         <label class="field">Варианты<input type="number" name="variants" min="1" max="5" step="1" value="{{ values.get('variants', 1) }}"></label>
-                        <label class="field">Начальное число<input type="number" name="seed" id="generator-seed" min="0" max="2147483647" step="1" value="{{ values.get('seed') or '' }}" placeholder="Автоматически"></label>
+                        <label class="field">Начальное число<input type="number" name="seed" id="generator-seed" min="0" max="2147483647" step="1" value="{{ values.get('seed') if values.get('seed') is not none else '' }}" placeholder="Автоматически"></label>
                     </div>
                 </details>
                 <button class="button primary" type="submit" data-busy-label="Генерация…">{{ icon('spark') }} Сгенерировать</button>

@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from '_ui.html' import icon, csrf_field, page_head, genre_options, lengths %}
+{% from '_ui.html' import icon, csrf_field, page_head, genre_options %}
 {% block title %}Настройки · TextStudio{% endblock %}
 {% block topbar %}Настройки{% endblock %}
 {% block content %}
@@ -13,7 +13,7 @@
             <div class="form-content stack-form">
                 <div class="form-grid">
                     <label class="field">Жанр<select name="default_genre">{{ genre_options(genres, values.get('default_genre', 'general')) }}</select></label>
-                    <label class="field">Максимальная длина<select name="default_length">{{ lengths(values.get('default_length', 95)) }}</select></label>
+                    <label class="field">Максимальная длина, слов<input name="default_length" type="number" min="20" max="300" step="1" value="{{ values.get('default_length', 95) }}" required></label>
                 </div>
                 {% set temperature = values.get('default_temperature', 0.85) %}
                 <label class="field"><span class="field-end"><span>Температура</span><output id="settings-temp-value" for="settings-temp">{{ temperature }}</output></span>

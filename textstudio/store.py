@@ -17,7 +17,7 @@ THEMES = frozenset({"light", "dark", "system"})
 EXPORT_FORMATS = frozenset({"docx", "xlsx", "txt", "csv", "json"})
 PROJECT_STATES = frozenset({"active", "archived"})
 MAX_DOCUMENTS = 30
-MAX_DOCUMENT_LENGTH = 180_000
+MAX_DOCUMENT_LENGTH = 250_000
 MAX_DATASET_LENGTH = 1_000_000
 INTEGER_MAX = (1 << 63) - 1
 USER_FIELDS = "id, username, display_name, email, role, active, session_version, created_at, last_login_at"
@@ -784,6 +784,7 @@ class Store:
         ))
         for revision in generation["revisions"]:
             revision["metrics"] = json.loads(revision["metrics"])
+        generation["version"] = generation["revisions"][0]["version"] if generation["revisions"] else 0
         feedback = connection.execute(
             "SELECT rating, comment, updated_at FROM feedback WHERE generation_id = ? AND user_id = ?",
             (generation["id"], owner_id),

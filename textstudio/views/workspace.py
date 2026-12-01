@@ -7,7 +7,7 @@ from flask import Blueprint, flash, g, redirect, render_template, request, send_
 
 from ..export import FORMATS, build_generation, build_statistics
 from ..ml import GenerationOptions, ModelError
-from ..store import AppError, NotFound, ValidationError
+from ..store import AppError, Conflict, NotFound, ValidationError
 from .common import checkbox, clean_search, engine, form_redirect, form_values, integer, optional_id, signed_in, store
 
 
@@ -184,7 +184,7 @@ def generation(generation_id):
             library.revise_generation(g.user, generation_id, fields)
         except AppError as error:
             flash(str(error), 'error')
-            status = 400
+            status = 409 if isinstance(error, Conflict) else 400
         else:
             flash('Изменения сохранены.', 'success')
             return redirect(f'/history/{generation_id}', code=303)

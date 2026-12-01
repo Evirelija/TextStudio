@@ -27,6 +27,7 @@
                 <form class="stack-form" action="/history/{{ generation.id }}" method="post">
                     {{ csrf_field(csrf_token) }}
                     {% set values = form|default({}) %}
+                    {% if generation.version is defined %}<input type="hidden" name="version" value="{{ generation.version }}">{% endif %}
                     <label class="field">Заголовок<input maxlength="150" required name="title" value="{{ values.get('title', generation.title) }}"></label>
                     <label class="field">Текст<textarea id="generation-content" name="content" rows="15" maxlength="15000" required data-length-counter="content-counter">{{ values.get('content', generation.content) }}</textarea><span class="field-end"><span id="copy-status" role="status"></span><span id="content-counter">{{ generation.content|length }}/15000</span></span></label>
                     <div class="form-grid">
@@ -44,6 +45,13 @@
                 {% for revision in generation.revisions %}
                 <details class="form-details"><summary>Версия {{ revision.version }} · {{ date_label(revision.created_at) }}</summary>
                     <h3>{{ revision.title }}</h3><p class="preformatted">{{ revision.content }}</p>
+                    {% if revision.version != generation.version %}
+                    <form class="restore-action" action="/history/{{ generation.id }}/revisions/{{ revision.version }}/restore" method="post" data-confirm="Восстановить эту версию? Текущая редакция останется в истории.">
+                        {{ csrf_field(csrf_token) }}
+                        {% if generation.version is defined %}<input type="hidden" name="version" value="{{ generation.version }}">{% endif %}
+                        <button class="button secondary compact" type="submit">Восстановить версию</button>
+                    </form>
+                    {% endif %}
                 </details>
                 {% endfor %}
             </div>
@@ -66,6 +74,7 @@
                     {% if generation.length is defined %}<div><dt>Лимит слов</dt><dd>{{ generation.length }}</dd></div>{% endif %}
                     {% if generation.word_count is defined %}<div><dt>Слов</dt><dd>{{ generation.word_count }}</dd></div>{% endif %}
                     {% if generation.sentence_count is defined %}<div><dt>Предложений</dt><dd>{{ generation.sentence_count }}</dd></div>{% endif %}
+                    {% if generation.score is number %}<div><dt>Оценка модели</dt><dd>{{ generation.score|round(1) }} / 100</dd></div>{% endif %}
                     {% if generation.temperature is defined %}<div><dt>Температура</dt><dd>{{ generation.temperature }}</dd></div>{% endif %}
                     {% if generation.seed is not none and generation.seed is defined %}<div><dt>Начальное число</dt><dd>{{ generation.seed }}</dd></div>{% endif %}
                     {% if generation.elapsed_ms is defined %}<div><dt>Время</dt><dd>{{ generation.elapsed_ms }} мс</dd></div>{% endif %}

@@ -9,7 +9,7 @@ from flask import Blueprint, flash, g, redirect, render_template, request, send_
 from ..config import MAX_UPLOAD_BYTES
 from ..ml import DOMAINS, ModelError, document_statistics
 from ..store import AppError, ValidationError
-from .common import engine, form_redirect, form_values, integer, optional_id, signed_in, store
+from .common import checkbox, engine, form_redirect, form_values, integer, optional_id, signed_in, store
 from .workspace import MODEL_NAME
 
 
@@ -47,7 +47,9 @@ def templates():
 @pages.post('/templates/<int:template_id>')
 @signed_in
 def update_template(template_id):
-    return form_redirect(lambda: store().save_template(g.user, form_values(), template_id), 'Шаблон обновлён.', '/templates')
+    fields = form_values()
+    fields['shared'] = checkbox(fields.get('shared'))
+    return form_redirect(lambda: store().save_template(g.user, fields, template_id), 'Шаблон обновлён.', '/templates')
 
 
 @pages.post('/templates/<int:template_id>/delete')
