@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import icon, csrf_field, page_head, empty, date_label %}
+{% block title %}Проекты · TextStudio{% endblock %}
+{% block topbar %}Проекты{% endblock %}
+{% macro project_form(item=none) %}
+<form class="stack-form" method="post" action="{{ '/projects/' ~ item.id if item else '/projects' }}">
+    {{ csrf_field(csrf_token) }}
+    <label class="field">Название<input name="name" required maxlength="100" value="{{ item.name if item else '' }}"></label>
+    <label class="field">Описание<textarea name="description" maxlength="1000" rows="4" placeholder="Для каких текстов нужен проект?">{{ item.description if item else '' }}</textarea></label>
+    {% if item %}
+    <label class="field">Статус<select name="status"><option value="active"{% if item.status == 'active' %} selected{% endif %}>Активный</option><option value="archived"{% if item.status == 'archived' %} selected{% endif %}>В архиве</option></select></label>
+    {% endif %}
+    <div class="row-actions"><button class="button quiet" type="button" data-dialog-close>Отмена</button><button class="button primary" type="submit">{{ 'Сохранить' if item else 'Создать проект' }}</button></div>
+</form>
+{% endmacro %}
+{% block content %}
+{% call page_head('Проекты', 'Группируйте тексты по темам, задачам или заказчикам.', actions=true) %}
+<button type="button" class="button primary" data-dialog-open="project-create">{{ icon('plus') }} Новый проект</button>
+{% endcall %}
+<dialog id="project-create" class="dialog" aria-labelledby="project-create-title">
+    <div class="dialog-head"><div><h2 id="project-create-title">Новый проект</h2><p>Введите название и при необходимости добавьте описание.</p></div><button type="button" data-dialog-close class="icon-button" aria-label="Закрыть">{{ icon('close') }}</button></div>
+    <div class="dialog-body">{{ project_form() }}</div>
+</dialog>
+<noscript><section class="card form-card"><div class="form-content">{{ project_form() }}</div></section></noscript>
+{% if projects|default([]) %}
+<div class="collection-grid">
+    {% for item in projects %}
+    <article class="card collection-card">
+        <div class="collection-top"><div class="square-icon tone-blue">{{ icon('folder') }}</div><span class="badge {{ 'badge-neutral' if item.status == 'archived' else 'badge-positive' }}">{{ 'В архиве' if item.status == 'archived' else 'Активный' }}</span></div>
+        <h2>{{ item.name }}</h2>
+        {% if item.description %}<p class="collection-description">{{ item.description }}</p>{% endif %}
+        <dl class="key-values compact-values"><div><dt>Тексты</dt><dd>{{ item.generation_count|default(0) }}</dd></div><div><dt>Создан</dt><dd>{{ date_label(item.created_at) }}</dd></div></dl>
+        <div class="collection-actions"><a class="text-link" href="/history?project_id={{ item.id }}">Открыть тексты {{ icon('arrow-right') }}</a><button class="icon-button" type="button" aria-label="Изменить проект {{ item.name }}" title="Изменить" data-dialog-open="project-{{ item.id }}">{{ icon('edit') }}</button></div>
+        <dialog class="dialog" id="project-{{ item.id }}" aria-labelledby="project-{{ item.id }}-title">
+            <div class="dialog-head"><div><h2 id="project-{{ item.id }}-title">Редактировать проект</h2></div><button type="button" class="icon-button" data-dialog-close aria-label="Закрыть">{{ icon('close') }}</button></div>
+            <div class="dialog-body">
+                {{ project_form(item) }}
+                <form class="dialog-danger" action="/projects/{{ item.id }}/delete" method="post" data-confirm="Удалить проект? Тексты останутся в истории.">
+                    {{ csrf_field(csrf_token) }}
+                    <button class="button quiet danger-text" type="submit">{{ icon('trash') }} Удалить проект</button>
+                </form>
+            </div>
+        </dialog>
+    </article>
+    {% endfor %}
+</div>
+{% else %}
+<section class="card">
+    {% call empty('Проектов пока нет', 'Добавьте проект, чтобы собирать связанные тексты в одном месте.', 'folder') %}
+    <button type="button" class="button secondary compact" data-dialog-open="project-create">{{ icon('plus') }} Новый проект</button>
+    {% endcall %}
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import icon, csrf_field, page_head, empty, genre_options, genre_badge %}
+{% block title %}Шаблоны · TextStudio{% endblock %}
+{% block topbar %}Шаблоны{% endblock %}
+{% macro template_form(item=none) %}
+<form class="stack-form" method="post" action="{{ '/templates/' ~ item.id if item else '/templates' }}">
+    {{ csrf_field(csrf_token) }}
+    <div class="form-grid">
+        <label class="field">Название<input maxlength="100" required name="name" value="{{ item.name if item else '' }}"></label>
+        <label class="field">Жанр<select name="genre">{{ genre_options(genres, item.genre if item else 'general') }}</select></label>
+    </div>
+    <label class="field">Описание<textarea name="description" rows="3" maxlength="1000">{{ item.description if item else '' }}</textarea></label>
+    <label class="field">Запрос<textarea name="prompt" rows="4" maxlength="500" required>{{ item.prompt if item else '' }}</textarea></label>
+    {% if current_user.role in ['admin', 'manager'] %}
+        <label class="check-field"><input name="shared" type="checkbox" value="1"{% if item and item.shared %} checked{% endif %}> Доступен всем пользователям</label>
+    {% endif %}
+    <button class="button primary" type="submit">{{ 'Сохранить изменения' if item else 'Сохранить шаблон' }}</button>
+</form>
+{% endmacro %}
+{% block content %}
+{% set entries = templates|default([]) %}
+{{ page_head('Шаблоны запросов', 'Сохраняйте часто используемые запросы и подставляйте их в генератор.') }}
+<div class="editor-grid">
+    <section class="stack" aria-label="Шаблоны">
+        {% for item in entries %}
+        <article class="card resource-card">
+            <div class="resource-top"><div class="square-icon">{{ icon('layers') }}</div><div><h2>{{ item.name }}</h2><div class="context-line">{{ genre_badge(genres, item.genre) }}{% if item.shared %}<span>Общий доступ</span>{% endif %}</div></div></div>
+            {% if item.description %}<p class="collection-description">{{ item.description }}</p>{% endif %}
+            <p class="query-text">{{ item.prompt }}</p>
+            <div class="row-actions"><a class="button secondary compact" href="/generate?template_id={{ item.id }}">{{ icon('spark') }} Использовать</a>
+                {% if item.owner_id == current_user.id or (current_user.role == 'admin' and item.owner_id) %}
+                <button class="button quiet compact" type="button" data-dialog-open="template-{{ item.id }}">{{ icon('edit') }} Изменить</button>
+                {% endif %}
+            </div>
+            {% if item.owner_id == current_user.id or (current_user.role == 'admin' and item.owner_id) %}
+            <dialog class="dialog" id="template-{{ item.id }}" aria-labelledby="template-{{ item.id }}-title">
+                <div class="dialog-head"><h2 id="template-{{ item.id }}-title">Редактировать шаблон</h2><button type="button" class="icon-button" data-dialog-close aria-label="Закрыть">{{ icon('close') }}</button></div>
+                <div class="dialog-body">
+                    {{ template_form(item) }}
+                    <form class="dialog-danger" method="post" action="/templates/{{ item.id }}/delete" data-confirm="Удалить шаблон?">
+                        {{ csrf_field(csrf_token) }}
+                        <button class="button quiet danger-text" type="submit">{{ icon('trash') }} Удалить шаблон</button>
+                    </form>
+                </div>
+            </dialog>
+            {% endif %}
+        </article>
+        {% else %}
+        <div class="card">{{ empty('Шаблонов пока нет', 'Сохраните первый запрос с помощью формы.', 'layers') }}</div>
+        {% endfor %}
+    </section>
+    <aside class="card form-card">
+        <header class="card-head"><div><h2>Новый шаблон</h2><p>Его можно будет выбрать при генерации.</p></div></header>
+        <div class="form-content">{{ template_form() }}</div>
+    </aside>
+</div>
+{% endblock %}

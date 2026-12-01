@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import icon, csrf_field, page_head, empty, date_label %}
+{% block title %}Корпуса · TextStudio{% endblock %}
+{% block topbar %}Корпуса{% endblock %}
+{% macro corpus_form(item=none) %}
+<form class="stack-form" method="post" action="{{ '/corpora/' ~ item.id if item else '/corpora' }}">
+    {{ csrf_field(csrf_token) }}
+    <label class="field">Название<input name="name" maxlength="100" required value="{{ item.name if item else '' }}"></label>
+    <label class="field">Описание<textarea name="description" maxlength="1000" rows="3">{{ item.description if item else '' }}</textarea></label>
+    <button class="button primary" type="submit">{{ 'Сохранить изменения' if item else 'Создать корпус' }}</button>
+</form>
+{% endmacro %}
+{% block content %}
+{% set corpora_list = datasets|default([]) %}
+{% set current = dataset|default(none) %}
+{{ page_head('Текстовые корпуса', 'Загружайте свои тексты, чтобы расширить материал для обучения модели.') }}
+<div class="editor-grid">
+    <div class="stack">
+        <section class="card">
+            <header class="card-head"><div><h2>Ваши корпуса</h2><p>Объединяйте источники по жанру или теме.</p></div><div class="square-icon tone-blue">{{ icon('books') }}</div></header>
+            {% if corpora_list %}
+            <ul class="selection-list">
+                {% for item in corpora_list %}
+                <li><a href="/corpora?dataset_id={{ item.id }}"{% if current and current.id == item.id %} aria-current="true"{% endif %}><span><strong>{{ item.name }}</strong><small>{{ item.document_count|default(0) }} док. · {{ date_label(item.updated_at) }}</small></span>{{ icon('chevron') }}</a></li>
+                {% endfor %}
+            </ul>
+            {% else %}{{ empty('Корпусов пока нет', 'Создайте корпус, затем добавьте в него файлы.', 'books') }}{% endif %}
+        </section>
+        {% if current %}
+        <section class="card">
+            <header class="card-head"><div><h2>{{ current.name }}</h2>{% if current.description %}<p>{{ current.description }}</p>{% endif %}</div><button class="button secondary compact" type="button" data-dialog-open="corpus-edit">{{ icon('edit') }} Изменить</button></header>
+            {% if current.documents %}
+            <div class="table-scroll">
+                <table>
+                    <thead><tr><th scope="col">Документ</th><th scope="col">Символы</th><th scope="col">Добавлен</th><th scope="col"><span class="sr-only">Удаление</span></th></tr></thead>
+                    <tbody>
+                    {% for item in current.documents %}
+                    <tr><td><strong>{{ item.filename }}</strong></td><td>{{ item.character_count }}</td><td>{{ date_label(item.created_at) }}</td><td><form action="/corpora/{{ current.id }}/documents/{{ item.id }}/delete" method="post" data-confirm="Удалить файл из корпуса?">{{ csrf_field(csrf_token) }}<button class="icon-button danger-text" type="submit" aria-label="Удалить {{ item.filename }}">{{ icon('trash') }}</button></form></td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}{{ empty('В корпусе пока нет документов', 'Добавьте первый текстовый файл.', 'file') }}{% endif %}
+        </section>
+        <dialog id="corpus-edit" class="dialog" aria-labelledby="corpus-edit-title">
+            <div class="dialog-head"><h2 id="corpus-edit-title">Редактировать корпус</h2><button type="button" class="icon-button" data-dialog-close aria-label="Закрыть">{{ icon('close') }}</button></div>
+            <div class="dialog-body">
+                {{ corpus_form(current) }}
+                <form class="dialog-danger" action="/corpora/{{ current.id }}/delete" method="post" data-confirm="Удалить корпус и все документы в нём?">
+                    {{ csrf_field(csrf_token) }}
+                    <button class="button quiet danger-text" type="submit">{{ icon('trash') }} Удалить корпус</button>
+                </form>
+            </div>
+        </dialog>
+        {% endif %}
+    </div>
+    <aside class="stack">
+        {% if current %}
+        <section class="card form-card">
+            <header class="card-head"><div><h2>Импорт файла</h2><p>Добавьте документ в «{{ current.name }}».</p></div><div class="square-icon tone-green">{{ icon('upload') }}</div></header>
+            <div class="form-content">
+                <form class="stack-form" action="/corpora/import" method="post" enctype="multipart/form-data" data-busy>
+                    {{ csrf_field(csrf_token) }}
+                    <input type="hidden" name="dataset_id" value="{{ current.id }}">
+                    <label class="field file-zone">{{ icon('upload') }} Выберите текстовый файл<input type="file" name="file" accept=".txt,text/plain" required><span class="field-help">Формат TXT, кодировка UTF-8.</span></label>
+                    <button type="submit" class="button primary" data-busy-label="Импорт…">{{ icon('upload') }} Импортировать</button>
+                </form>
+            </div>
+        </section>
+        {% endif %}
+        <section class="card form-card">
+            <header class="card-head"><div><h2>Новый корпус</h2><p>Подготовьте набор собственных текстов.</p></div></header>
+            <div class="form-content">{{ corpus_form() }}</div>
+        </section>
+    </aside>
+</div>
+{% endblock %}
