@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.env
+.data/
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
+build/
+dist/
+*.exe
+*.zip
+*.bundle

@@ -1,0 +1,3 @@
+-r requirements.txt
+# Сборка автономного приложения Windows.
+PyInstaller==6.22.3
