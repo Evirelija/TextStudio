@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import icon, page_head %}
+{% block title %}Справка · TextStudio{% endblock %}
+{% block topbar %}Справка{% endblock %}
+{% block content %}
+{{ page_head('Справка по системе', 'Практические инструкции по работе с TextStudio.') }}
+<div class="editor-grid">
+    <div class="stack">
+        <section class="card form-card" id="getting-started">
+            <header class="card-head"><div><h2>Создание первого текста</h2></div><div class="square-icon">{{ icon('spark') }}</div></header>
+            <div class="form-content prose">
+                <ol>
+                    <li>Откройте <a href="/generate">генератор</a> и напишите запрос. При желании выберите жанр, проект и максимальную длину.</li>
+                    <li>Нажмите «Сгенерировать» и дождитесь открытия редактора.</li>
+                    <li>Внесите правки и сохраните текст. Каждое изменение текста можно просмотреть в истории версий.</li>
+                    <li>Нажмите нужный формат выгрузки: DOCX для Word, XLSX для Excel, TXT или CSV для обмена данными.</li>
+                </ol>
+            </div>
+        </section>
+        <section class="card form-card" id="data">
+            <header class="card-head"><div><h2>Проекты, шаблоны и корпуса</h2></div><div class="square-icon tone-blue">{{ icon('books') }}</div></header>
+            <div class="form-content prose">
+                <p>Создайте <a href="/projects">проект</a>, чтобы собирать связанные тексты. Если команда часто использует похожие запросы, сохраните их как <a href="/templates">шаблоны</a>.</p>
+                <p>Создайте <a href="/corpora">корпус</a>, выберите его из списка и загрузите один или несколько файлов TXT в кодировке UTF-8. Выберите корпус в генераторе, чтобы включить его тексты в обучение модели.</p>
+            </div>
+        </section>
+        <section class="card form-card" id="model">
+            <header class="card-head"><div><h2>Как работает модель</h2></div><div class="square-icon tone-green">{{ icon('chart') }}</div></header>
+            <div class="form-content prose">
+                <p>Модель n-грамм учится на выбранных текстах и оценивает вероятности следующего слова с учётом предыдущих слов. Жанр задаёт основной корпус, а текст запроса помогает выбрать тематически близкое начало.</p>
+                <dl class="explanation-list">
+                    <dt>Порядок n-грамм</dt><dd>Определяет длину последовательностей слов. При редком контексте модель учитывает более короткую последовательность.</dd>
+                    <dt>Температура и Top-k</dt><dd>Температура меняет разброс вероятностей. Top-k ограничивает количество самых вероятных слов, из которых выбирается следующее.</dd>
+                    <dt>Начальное число</dt><dd>Используйте одно и то же число, запрос, параметры и корпус, чтобы повторить результат.</dd>
+                    <dt>Перплексия и покрытие</dt><dd>Перплексия измеряет, насколько модель удивлена словами контрольной выборки. Меньшие значения означают, что модель лучше предсказывает слова на этой выборке. Покрытие показывает долю известных слов.</dd>
+                </dl>
+                <p>Перед публикацией проверьте читаемость, соответствие задаче и фактическую точность черновика.</p>
+            </div>
+        </section>
+        <section class="card form-card" id="roles">
+            <header class="card-head"><div><h2>Доступ пользователей</h2></div><div class="square-icon tone-blue">{{ icon('shield') }}</div></header>
+            <div class="form-content prose">
+                <dl class="explanation-list">
+                    <dt>Клиент</dt><dd>Генерирует и редактирует свои тексты, управляет проектами, корпусами и личными шаблонами.</dd>
+                    <dt>Менеджер</dt><dd>Также может публиковать свои шаблоны для других пользователей.</dd>
+                    <dt>Администратор</dt><dd>Управляет пользователями и просматривает журнал действий.</dd>
+                </dl>
+            </div>
+        </section>
+    </div>
+    <aside class="stack">
+        <section class="card form-card">
+            <header class="card-head"><div><h2>Разделы справки</h2></div></header>
+            <ul class="selection-list">
+                <li><a href="#getting-started"><strong>Первый текст</strong>{{ icon('chevron') }}</a></li>
+                <li><a href="#data"><strong>Подготовка данных</strong>{{ icon('chevron') }}</a></li>
+                <li><a href="#model"><strong>Языковая модель</strong>{{ icon('chevron') }}</a></li>
+                <li><a href="#roles"><strong>Роли и доступ</strong>{{ icon('chevron') }}</a></li>
+            </ul>
+        </section>
+        <section class="card form-card">
+            <header class="card-head"><div><h2>О программе</h2></div><div class="square-icon">{{ icon('help') }}</div></header>
+            <div class="form-content prose"><p>TextStudio — платформа для генерации текстового контента с помощью методов машинного обучения.</p><p><strong>Автор ВКР</strong><br>Фурдман Ксения Александровна</p></div>
+        </section>
+    </aside>
+</div>
+{% endblock %}

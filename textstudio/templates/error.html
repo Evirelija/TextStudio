@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import icon %}
+{% block title %}{{ code|default('Ошибка') }} · TextStudio{% endblock %}
+{% block topbar %}Сообщение системы{% endblock %}
+{% block content %}
+<section class="card system-error" aria-labelledby="error-title">
+    <div class="square-icon">{{ icon('help') }}</div>
+    <p class="eyebrow">Код {{ code|default('ошибки') }}</p>
+    <h1 id="error-title">{{ title|default('Не удалось открыть страницу') }}</h1>
+    <p class="lede">{{ message|default('Вернитесь на главную страницу и повторите действие.') }}</p>
+    <a class="button primary" href="{{ '/' if current_user else '/login' }}">{{ icon('arrow-left') }} {{ 'К обзору' if current_user else 'К форме входа' }}</a>
+</section>
+{% endblock %}

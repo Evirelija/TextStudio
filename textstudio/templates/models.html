@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import icon, csrf_field, page_head, genre_options, entity_options, lengths, genre_badge, empty, date_label %}
+{% block title %}Модели · TextStudio{% endblock %}
+{% block topbar %}Модели{% endblock %}
+{% macro profile_form(item=none) %}
+<form class="stack-form" method="post" action="{{ '/models/' ~ item.id if item else '/models' }}">
+    {{ csrf_field(csrf_token) }}
+    <label class="field">Название<input name="name" maxlength="100" value="{{ item.name if item else '' }}" required></label>
+    <label class="field">Описание<textarea name="description" maxlength="1000" rows="3">{{ item.description if item else '' }}</textarea></label>
+    <div class="form-grid">
+        <label class="field">Жанр<select name="genre">{{ genre_options(genres, item.genre if item else 'general') }}</select></label>
+        <label class="field">Максимальная длина<select name="length">{{ lengths(item.length if item else 95) }}</select></label>
+        <label class="field">Температура<input name="temperature" type="number" min="0.2" max="2" step="0.01" value="{{ item.temperature if item else '0.85' }}" required></label>
+        <label class="field">Порядок n-грамм<input name="order" type="number" min="2" max="5" step="1" value="{{ item.order|default(3) if item else 3 }}" required></label>
+        <label class="field">Top-k<input name="top_k" type="number" min="1" max="80" step="1" value="{{ item.top_k|default(18) if item else 18 }}" required></label>
+        <label class="field">Начальное число<input name="seed" type="number" min="0" max="2147483647" step="1" value="{{ item.seed if item and item.seed is not none else '' }}" placeholder="Автоматически"></label>
+    </div>
+    <button class="button primary" type="submit">{{ 'Сохранить изменения' if item else 'Создать профиль' }}</button>
+</form>
+{% endmacro %}
+{% macro evaluation_values(item) %}
+<dl class="key-values compact-values">
+    <div><dt>Перплексия</dt><dd>{{ item.perplexity|round(2) if item.perplexity is number else '—' }}</dd></div>
+    <div><dt>Покрытие слов</dt><dd>{{ (100 * item.coverage)|round(1) }} %</dd></div>
+    <div><dt>Размер словаря</dt><dd>{{ item.vocabulary_size }}</dd></div>
+    <div><dt>Предложения в обучающей части</dt><dd>{{ item.train_sentences }}</dd></div>
+    <div><dt>Предложения в контрольной части</dt><dd>{{ item.test_sentences }}</dd></div>
+    {% if item.baseline_perplexity is defined %}<div><dt>Перплексия базовой модели</dt><dd>{{ item.baseline_perplexity|round(2) if item.baseline_perplexity is number else '—' }}</dd></div>{% endif %}
+</dl>
+{% endmacro %}
+{% block content %}
+{% set values = form|default({}) %}
+{{ page_head('Модели и профили', 'Сохраняйте настройки генерации и проверяйте модель на текстовом корпусе.') }}
+<div class="editor-grid">
+    <div class="stack">
+        <section class="card">
+            <header class="card-head"><div><h2>Профили генерации</h2><p>Выберите готовый набор параметров в генераторе.</p></div><div class="square-icon tone-blue">{{ icon('sliders') }}</div></header>
+            {% if profiles|default([]) %}
+            <ul class="selection-list profile-list">
+                {% for item in profiles %}
+                <li>
+                    <div class="profile-list-content"><strong>{{ item.name }}</strong><small>{{ item.length }} слов · температура {{ item.temperature }}{% if item.description %} · {{ item.description }}{% endif %}</small></div>
+                    <div class="collection-actions">{{ genre_badge(genres, item.genre) }}<a class="icon-button" href="/generate?profile_id={{ item.id }}" aria-label="Применить профиль {{ item.name }}" title="Применить">{{ icon('spark') }}</a><button class="icon-button" type="button" data-dialog-open="profile-{{ item.id }}" aria-label="Изменить профиль {{ item.name }}">{{ icon('edit') }}</button></div>
+                </li>
+                {% endfor %}
+            </ul>
+            {% for item in profiles %}
+            <dialog id="profile-{{ item.id }}" class="dialog" aria-labelledby="profile-{{ item.id }}-title">
+                <div class="dialog-head"><h2 id="profile-{{ item.id }}-title">Редактировать профиль</h2><button class="icon-button" type="button" data-dialog-close aria-label="Закрыть">{{ icon('close') }}</button></div>
+                <div class="dialog-body">
+                    {{ profile_form(item) }}
+                    <form class="dialog-danger" action="/models/{{ item.id }}/delete" method="post" data-confirm="Удалить профиль модели?">{{ csrf_field(csrf_token) }}<button class="button quiet danger-text" type="submit">{{ icon('trash') }} Удалить профиль</button></form>
+                </div>
+            </dialog>
+            {% endfor %}
+            {% else %}
+            {{ empty('Профилей пока нет', 'Сохраните параметры в новом профиле.', 'sliders') }}
+            {% endif %}
+        </section>
+        <section class="card form-card">
+            <header class="card-head"><div><h2>Оценка модели</h2><p>Обучающая и контрольная части формируются из выбранных текстов.</p></div><div class="square-icon tone-green">{{ icon('chart') }}</div></header>
+            <div class="form-content">
+                <form class="stack-form" action="/models/evaluate" method="post" data-busy>
+                    {{ csrf_field(csrf_token) }}
+                    <div class="form-grid">
+                        <label class="field">Жанр<select name="genre">{{ genre_options(genres, values.get('genre', 'general')) }}</select></label>
+                        <label class="field">Порядок n-грамм<input name="order" type="number" min="2" max="5" step="1" value="{{ values.get('order', 3) }}" required></label>
+                    </div>
+                    <label class="field">Корпус<select name="dataset_id">{{ entity_options(datasets, values.get('dataset_id'), 'Встроенный корпус') }}</select></label>
+                    <div class="row-actions"><button type="submit" class="button secondary" data-busy-label="Оценка…">{{ icon('chart') }} Запустить оценку</button></div>
+                </form>
+                {% if evaluation|default(none) %}
+                <div class="evaluation-results" role="status">
+                    <h3>Результаты оценки</h3>{{ evaluation_values(evaluation) }}
+                    <a class="text-link" href="/help#model">Как читать метрики {{ icon('arrow-right') }}</a>
+                </div>
+                {% endif %}
+                {% if evaluations|default([]) %}
+                <details class="form-details evaluation-results">
+                    <summary>История проверок</summary>
+                    <ul class="report-list">
+                    {% for item in evaluations %}
+                        <li><span>{{ genres.get(item.genre, item.genre) }} · {{ date_label(item.created_at) }}</span><strong>{% if item.perplexity is number %}{{ item.perplexity|round(2) }}{% elif item.metrics and item.metrics.perplexity is number %}{{ item.metrics.perplexity|round(2) }}{% else %}—{% endif %}</strong></li>
+                    {% endfor %}
+                    </ul>
+                </details>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+    <aside class="card form-card">
+        <header class="card-head"><div><h2>Новый профиль</h2><p>Параметры будут доступны только вам.</p></div></header>
+        <div class="form-content">{{ profile_form() }}</div>
+    </aside>
+</div>
+{% endblock %}
