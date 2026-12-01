@@ -40,12 +40,6 @@
 {% endfor %}
 {%- endmacro %}
 
-{% macro lengths(selected=95) -%}
-{% for quantity in [35, 60, 95, 140, 180] %}
-<option value="{{ quantity }}"{% if selected|string == quantity|string %} selected{% endif %}>{{ quantity }} слов</option>
-{% endfor %}
-{%- endmacro %}
-
 {% macro role_name(role) -%}
 {{ {'admin': 'Администратор', 'manager': 'Менеджер', 'client': 'Клиент'}.get(role, role) }}
 {%- endmacro %}
@@ -73,8 +67,8 @@
 {%- endmacro %}
 
 {% macro history_rows(generations, domains) -%}
-<div class="table-scroll">
-    <table>
+<div class="table-scroll" tabindex="0" aria-label="Таблица текстов">
+    <table class="history-table">
         <thead>
             <tr><th scope="col">Текст</th><th scope="col">Жанр</th><th scope="col">Проект</th><th scope="col">Дата</th><th scope="col"><span class="sr-only">Открыть</span></th></tr>
         </thead>

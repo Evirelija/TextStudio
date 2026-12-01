@@ -11,6 +11,8 @@
     <meta name="color-scheme" content="light dark">
     <title>{% block title %}TextStudio{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='icons.css') }}">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
     <script defer src="{{ url_for('static', filename='app.js') }}"></script>
 </head>
 <body class="{% if current_user %}workspace{% else %}standalone{% endif %}">
@@ -43,7 +45,7 @@
             {{ nav_item('/help', 'Справка', 'help') }}
         </nav>
         <div class="sidebar-footer">
-            <a class="sidebar-profile" href="/profile"{% if current_path == '/profile' %} aria-current="page"{% endif %}>
+            <a class="sidebar-profile" href="/profile" title="{{ current_user.display_name or current_user.username }}"{% if current_path == '/profile' %} aria-current="page"{% endif %}>
                 <span class="avatar">{{ (current_user.display_name or current_user.username or 'П')[:1]|upper }}</span>
                 <span class="avatar-label"><strong>{{ current_user.display_name or current_user.username }}</strong><small>{{ role_name(current_user.role) }}</small></span>
                 {{ icon('chevron') }}
