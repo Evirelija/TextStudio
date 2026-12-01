@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import icon, page_head, genre_options, entity_options, history_rows, empty %}
+{% block title %}История · TextStudio{% endblock %}
+{% block topbar %}История{% endblock %}
+{% block content %}
+{% set results = generations|default([]) %}
+{% set selected = filters|default({}) %}
+{% call page_head('История текстов', 'Найдите текст, продолжите редактирование или выгрузите документ.', actions=true) %}
+<a class="button primary" href="/generate">{{ icon('spark') }} Создать текст</a>
+{% endcall %}
+<form class="card filter-grid" action="/history" method="get" role="search">
+    <label class="field">Поиск<input name="query" type="search" value="{{ selected.get('query', '') }}" maxlength="150" placeholder="Заголовок или фрагмент текста"></label>
+    <label class="field">Жанр<select name="genre">{{ genre_options(genres, selected.get('genre'), true) }}</select></label>
+    <label class="field">Проект<select name="project_id">{{ entity_options(projects, selected.get('project_id'), 'Все проекты') }}</select></label>
+    <label class="check-field"><input name="favorite" type="checkbox" value="1"{% if selected.get('favorite') %} checked{% endif %}> Избранное</label>
+    <div class="filter-actions"><button class="button secondary" type="submit">{{ icon('search') }} Найти</button><a class="button quiet" href="/history">Сбросить</a></div>
+</form>
+<section class="card">
+    <header class="card-head"><div><h2>Тексты</h2><p>Найдено: {{ results|length }}</p></div></header>
+    {% if results %}
+        {{ history_rows(results, genres) }}
+    {% else %}
+        {% call empty('Тексты не найдены', 'Измените условия поиска или создайте новый текст.', 'search') %}
+        <a class="button secondary compact" href="/generate">{{ icon('plus') }} Создать текст</a>
+        {% endcall %}
+    {% endif %}
+</section>
+{% endblock %}

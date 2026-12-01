@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import icon, csrf_field, page_head, genre_options, entity_options, lengths %}
+{% block title %}Генератор · TextStudio{% endblock %}
+{% block topbar %}Генератор{% endblock %}
+{% block content %}
+{% set preferences = settings|default({}) %}
+{% set values = form|default({}) %}
+{{ page_head('Генератор текста', 'Задайте тему и параметры. Модель подготовит черновик, который можно отредактировать и сохранить.') }}
+<form class="editor-grid" method="post" action="/generate" data-busy>
+    {{ csrf_field(csrf_token) }}
+    <div class="stack">
+        <section class="card form-card">
+            <header class="card-head"><div><h2>Тема и подсказка</h2><p>Уточните аудиторию, цель или требования к тексту.</p></div><div class="square-icon">{{ icon('spark') }}</div></header>
+            <div class="form-content stack-form">
+                <label class="field">Заголовок <span class="field-optional">необязательно</span><input name="title" maxlength="150" value="{{ values.get('title', '') }}" placeholder="Например, план рабочей недели"></label>
+                <label class="field">Запрос <span class="required" aria-hidden="true">*</span>
+                    <textarea name="prompt" id="generator-prompt" rows="6" maxlength="500" required aria-describedby="prompt-counter" data-length-counter="prompt-counter" placeholder="Напишите, о чём должен быть текст.">{{ values.get('prompt', '') }}</textarea>
+                    <span class="field-end"><span>Текст запроса используется для подбора начального контекста.</span><span id="prompt-counter">{{ values.get('prompt', '')|length }}/500</span></span>
+                </label>
+                <div class="example-panel">
+                    <p class="field-label">Примеры запросов</p>
+                    <div class="chips">
+                        <button class="chip" type="button" data-prompt="Как организовать рабочую неделю?" data-genre="general">План недели</button>
+                        <button class="chip" type="button" data-prompt="Как команда оценивает результат проекта?" data-genre="business">Оценка проекта</button>
+                        <button class="chip" type="button" data-prompt="Как составить план самостоятельной подготовки?" data-genre="education">Самостоятельная подготовка</button>
+                        <button class="chip" type="button" data-prompt="Как рассказать о запуске нового продукта?" data-genre="marketing">Запуск продукта</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <section class="card form-card">
+            <header class="card-head"><div><h2>Материалы</h2><p>Шаблоны помогают задать тему, собственные корпуса добавляют материал для модели.</p></div></header>
+            <div class="form-content form-grid">
+                <label class="field">Проект<select name="project_id">{{ entity_options(projects, values.get('project_id'), 'Без проекта') }}</select></label>
+                <label class="field">Шаблон
+                    <select name="template_id" id="generator-template">
+                        <option value="">Без шаблона</option>
+                        {% for item in templates|default([]) %}
+                        <option value="{{ item.id }}" data-template-prompt="{{ item.prompt }}" data-template-genre="{{ item.genre }}"{% if values.get('template_id')|string == item.id|string %} selected{% endif %}>{{ item.name }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label class="field">Корпус<select name="dataset_id">{{ entity_options(datasets, values.get('dataset_id'), 'Встроенный корпус') }}</select></label>
+                <label class="field">Профиль модели
+                    <select name="profile_id" id="generator-profile">
+                        <option value="">Ручные параметры</option>
+                        {% for item in profiles|default([]) %}
+                        <option value="{{ item.id }}" data-genre="{{ item.genre }}" data-length="{{ item.length }}" data-temperature="{{ item.temperature }}" data-order="{{ item.order|default('') }}" data-top-k="{{ item.top_k|default('') }}" data-seed="{{ item.seed if item.seed is not none else '' }}"{% if values.get('profile_id')|string == item.id|string %} selected{% endif %}>{{ item.name }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+            </div>
+        </section>
+    </div>
+    <aside class="stack editor-aside">
+        <section class="card form-card">
+            <header class="card-head"><div><h2>Параметры модели</h2><p>Настройте длину и случайность.</p></div><div class="square-icon tone-blue">{{ icon('sliders') }}</div></header>
+            <div class="form-content stack-form">
+                <label class="field">Жанр<select name="genre" id="generator-genre">{{ genre_options(genres, values.get('genre', preferences.get('default_genre', 'general'))) }}</select></label>
+                <label class="field">Максимальная длина<select name="length" id="generator-length">{{ lengths(values.get('length', preferences.get('default_length', 95))) }}</select></label>
+                {% set temperature = values.get('temperature', preferences.get('default_temperature', 0.85)) %}
+                <label class="field">
+                    <span class="field-end"><span>Температура</span><output id="temperature-value" for="generator-temperature">{{ temperature }}</output></span>
+                    <input type="range" name="temperature" id="generator-temperature" min="0.2" max="2" step="0.01" value="{{ temperature }}" data-range-output="temperature-value">
+                    <span class="field-end"><span>Предсказуемее</span><span>Разнообразнее</span></span>
+                </label>
+                <details class="form-details">
+                    <summary>Дополнительные параметры</summary>
+                    <div class="form-grid">
+                        <label class="field">Порядок n-грамм<input type="number" name="order" id="generator-order" min="2" max="5" step="1" value="{{ values.get('order', 3) }}"></label>
+                        <label class="field">Top-k<input type="number" name="top_k" id="generator-top-k" min="1" max="80" step="1" value="{{ values.get('top_k', 18) }}"></label>
+                        <label class="field">Варианты<input type="number" name="variants" min="1" max="5" step="1" value="{{ values.get('variants', 1) }}"></label>
+                        <label class="field">Начальное число<input type="number" name="seed" id="generator-seed" min="0" max="2147483647" step="1" value="{{ values.get('seed') or '' }}" placeholder="Автоматически"></label>
+                    </div>
+                </details>
+                <button class="button primary" type="submit" data-busy-label="Генерация…">{{ icon('spark') }} Сгенерировать</button>
+            </div>
+        </section>
+        <a class="inline-help" href="/help#model">{{ icon('help') }} Как работает модель {{ icon('arrow-right') }}</a>
+    </aside>
+</form>
+{% endblock %}

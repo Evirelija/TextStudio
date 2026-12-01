@@ -1,0 +1,95 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import icon, csrf_field, page_head, genre_badge, date_label %}
+{% block title %}{{ generation.title }} · TextStudio{% endblock %}
+{% block topbar %}История / Текст{% endblock %}
+{% block content %}
+<a class="back-link" href="/history">{{ icon('arrow-left') }} К истории</a>
+{% call page_head(generation.title, actions=true) %}
+<form action="/history/{{ generation.id }}/favorite" method="post">
+    {{ csrf_field(csrf_token) }}
+    <button class="button secondary" type="submit" aria-pressed="{{ 'true' if generation.is_favorite else 'false' }}">{{ icon('star') }} {{ 'Убрать из избранного' if generation.is_favorite else 'В избранное' }}</button>
+</form>
+{% endcall %}
+<div class="context-line">
+    {{ genre_badge(genres, generation.genre) }}
+    {% if generation.model_name %}<span>{{ generation.model_name }}</span>{% endif %}
+    <span>{{ date_label(generation.created_at) }}</span>
+    {% if generation.project_name %}<a href="/projects">{{ generation.project_name }}</a>{% endif %}
+</div>
+<div class="editor-grid">
+    <div class="stack">
+        <section class="card form-card">
+            <header class="card-head">
+                <div><h2>Редактор текста</h2><p>Правки сохраняются в истории версий.</p></div>
+                <button type="button" class="button quiet compact" data-copy-target="generation-content" data-copy-status="copy-status">{{ icon('copy') }} Копировать</button>
+            </header>
+            <div class="form-content">
+                <form class="stack-form" action="/history/{{ generation.id }}" method="post">
+                    {{ csrf_field(csrf_token) }}
+                    {% set values = form|default({}) %}
+                    <label class="field">Заголовок<input maxlength="150" required name="title" value="{{ values.get('title', generation.title) }}"></label>
+                    <label class="field">Текст<textarea id="generation-content" name="content" rows="15" maxlength="15000" required data-length-counter="content-counter">{{ values.get('content', generation.content) }}</textarea><span class="field-end"><span id="copy-status" role="status"></span><span id="content-counter">{{ generation.content|length }}/15000</span></span></label>
+                    <div class="form-grid">
+                        <label class="field">Заметки<textarea name="notes" maxlength="1000" rows="3" placeholder="Заметка для себя">{{ values.get('notes', generation.notes|default('', true)) }}</textarea></label>
+                        <label class="field">Метки<input name="tags" maxlength="150" value="{{ values.get('tags', generation.tags|default([])|join(', ')) }}" placeholder="Через запятую"><span class="field-help">Например: черновик, русская версия</span></label>
+                    </div>
+                    <div class="row-actions"><button class="button primary" type="submit">{{ icon('check') }} Сохранить</button></div>
+                </form>
+            </div>
+        </section>
+        {% if generation.revisions %}
+        <section class="card form-card">
+            <header class="card-head"><div><h2>История версий</h2><p>Предыдущие сохранения.</p></div></header>
+            <div class="form-content revision-list">
+                {% for revision in generation.revisions %}
+                <details class="form-details"><summary>Версия {{ revision.version }} · {{ date_label(revision.created_at) }}</summary>
+                    <h3>{{ revision.title }}</h3><p class="preformatted">{{ revision.content }}</p>
+                </details>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+    </div>
+    <aside class="stack editor-aside">
+        <section class="card form-card">
+            <header class="card-head"><div><h2>Выгрузка</h2><p>Текущая сохранённая версия</p></div><div class="square-icon tone-green">{{ icon('download') }}</div></header>
+            <div class="form-content export-grid">
+                {% for fmt in formats|default(['docx', 'xlsx', 'txt', 'csv']) %}
+                <a class="button secondary" href="/history/{{ generation.id }}/export/{{ fmt }}">{{ icon('download') }} {{ fmt|upper }}</a>
+                {% endfor %}
+            </div>
+        </section>
+        <section class="card form-card">
+            <header class="card-head"><div><h2>Параметры текста</h2></div></header>
+            <div class="form-content">
+                <dl class="key-values">
+                    {% if generation.length is defined %}<div><dt>Лимит слов</dt><dd>{{ generation.length }}</dd></div>{% endif %}
+                    {% if generation.word_count is defined %}<div><dt>Слов</dt><dd>{{ generation.word_count }}</dd></div>{% endif %}
+                    {% if generation.sentence_count is defined %}<div><dt>Предложений</dt><dd>{{ generation.sentence_count }}</dd></div>{% endif %}
+                    {% if generation.temperature is defined %}<div><dt>Температура</dt><dd>{{ generation.temperature }}</dd></div>{% endif %}
+                    {% if generation.seed is not none and generation.seed is defined %}<div><dt>Начальное число</dt><dd>{{ generation.seed }}</dd></div>{% endif %}
+                    {% if generation.elapsed_ms is defined %}<div><dt>Время</dt><dd>{{ generation.elapsed_ms }} мс</dd></div>{% endif %}
+                </dl>
+                <p class="field-label">Исходный запрос</p><p class="query-text">{{ generation.prompt }}</p>
+                <a class="text-link" href="/generate?prompt={{ generation.prompt|urlencode }}&amp;genre={{ generation.genre }}">{{ icon('spark') }} Повторить запрос</a>
+            </div>
+        </section>
+        <section class="card form-card">
+            <header class="card-head"><div><h2>Оценка результата</h2></div></header>
+            <div class="form-content">
+                <form class="stack-form" action="/history/{{ generation.id }}/feedback" method="post">
+                    {{ csrf_field(csrf_token) }}
+                    {% set feedback = generation.feedback|default({}, true) %}
+                    <label class="field">Оценка<select name="rating" required><option value="">Выберите балл</option>{% for rating in [5, 4, 3, 2, 1] %}<option value="{{ rating }}"{% if feedback.get('rating') == rating %} selected{% endif %}>{{ rating }} из 5</option>{% endfor %}</select></label>
+                    <label class="field">Комментарий<textarea name="comment" maxlength="1000" rows="3">{{ feedback.get('comment', '') }}</textarea></label>
+                    <button class="button secondary" type="submit">Сохранить оценку</button>
+                </form>
+            </div>
+        </section>
+        <form action="/history/{{ generation.id }}/delete" method="post" data-confirm="Удалить текст и сохранённые версии?">
+            {{ csrf_field(csrf_token) }}
+            <button class="button quiet danger-text" type="submit">{{ icon('trash') }} Удалить текст</button>
+        </form>
+    </aside>
+</div>
+{% endblock %}
