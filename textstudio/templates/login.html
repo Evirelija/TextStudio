@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import icon, csrf_field %}
+{% block title %}Вход · TextStudio{% endblock %}
+{% block content %}
+<div class="login-layout">
+    <section class="login-panel">
+        <a class="brand brand-auth" href="/login">
+            <span class="brand-sign" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span><strong>TextStudio</strong><small>Студия генерации текста</small></span>
+        </a>
+        <div class="login-card">
+            <p class="eyebrow">Рабочее пространство</p>
+            <h1>Вход в систему</h1>
+            <p class="lede">Введите логин и пароль, чтобы открыть проекты и генератор.</p>
+            <form class="stack-form" method="post" action="/login">
+                {{ csrf_field(csrf_token) }}
+                {% if next|default('') %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+                <label class="field">Логин<input name="username" value="{{ (form|default({})).get('username', '') }}" autocomplete="username" autofocus required maxlength="40" placeholder="Логин пользователя"></label>
+                <label class="field">Пароль<input type="password" name="password" autocomplete="current-password" required maxlength="256" placeholder="Ваш пароль"></label>
+                <button type="submit" class="button primary">{{ icon('arrow-right') }} Войти</button>
+            </form>
+        </div>
+        <p class="login-author">Фурдман Ксения Александровна · Выпускная квалификационная работа</p>
+    </section>
+    <div class="login-art" aria-hidden="true">
+        <div class="login-orbits"><span></span><span></span><span></span></div>
+        <div class="studio-preview">
+            <div class="studio-preview-top"><span></span><span></span><span></span></div>
+            <div class="studio-preview-body">
+                <div class="preview-spark">{{ icon('spark') }}</div>
+                <span class="preview-line long"></span>
+                <span class="preview-line medium"></span>
+                <span class="preview-line short"></span>
+                <div class="preview-controls"><span></span><span></span><span></span></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

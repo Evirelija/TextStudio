@@ -1,0 +1,88 @@
+{% from '_ui.html' import icon, csrf_field, role_name %}
+{% set current_user = user|default(none) %}
+{% set genres = domains|default({'general': 'Универсальный', 'business': 'Деловой', 'education': 'Образование', 'technology': 'Технологии', 'marketing': 'Маркетинг'}, true) %}
+{% set current_path = request.path %}
+{% set visual_theme = theme|default('light', true) %}
+<!doctype html>
+<html lang="ru" data-theme="{{ visual_theme }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>{% block title %}TextStudio{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+    <script defer src="{{ url_for('static', filename='app.js') }}"></script>
+</head>
+<body class="{% if current_user %}workspace{% else %}standalone{% endif %}">
+{% macro nav_item(href, name, icon_name) %}
+    {% set active = current_path == href or (href != '/' and current_path.startswith(href ~ '/')) %}
+    <a href="{{ href }}" class="nav-item{% if active %} is-active{% endif %}"{% if active %} aria-current="page"{% endif %}>{{ icon(icon_name) }}<span>{{ name }}</span></a>
+{% endmacro %}
+{% if current_user %}
+<a href="#page-content" class="skip-link">Перейти к содержимому</a>
+<div class="app-shell" id="app-shell">
+    <aside class="sidebar" id="site-navigation" aria-label="Основная навигация">
+        <a class="brand" href="/">
+            <span class="brand-sign" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span><strong>TextStudio</strong><small>Студия генерации текста</small></span>
+        </a>
+        <nav>
+            <p class="nav-label">Рабочее пространство</p>
+            {{ nav_item('/', 'Обзор', 'grid') }}
+            {{ nav_item('/generate', 'Генератор', 'spark') }}
+            {{ nav_item('/history', 'История', 'clock') }}
+            {{ nav_item('/projects', 'Проекты', 'folder') }}
+            <p class="nav-label">Ресурсы</p>
+            {{ nav_item('/templates', 'Шаблоны', 'layers') }}
+            {{ nav_item('/corpora', 'Корпуса', 'books') }}
+            {{ nav_item('/models', 'Модели', 'sliders') }}
+            {{ nav_item('/reports', 'Отчёты', 'chart') }}
+            <p class="nav-label">Управление</p>
+            {% if current_user.role == 'admin' %}{{ nav_item('/admin', 'Администрирование', 'shield') }}{% endif %}
+            {{ nav_item('/settings', 'Настройки', 'settings') }}
+            {{ nav_item('/help', 'Справка', 'help') }}
+        </nav>
+        <div class="sidebar-footer">
+            <a class="sidebar-profile" href="/profile"{% if current_path == '/profile' %} aria-current="page"{% endif %}>
+                <span class="avatar">{{ (current_user.display_name or current_user.username or 'П')[:1]|upper }}</span>
+                <span class="avatar-label"><strong>{{ current_user.display_name or current_user.username }}</strong><small>{{ role_name(current_user.role) }}</small></span>
+                {{ icon('chevron') }}
+            </a>
+        </div>
+    </aside>
+    <div class="workspace-body">
+        <header class="topbar">
+            <div class="topbar-leading">
+                <button class="icon-button mobile-menu" type="button" aria-controls="site-navigation" aria-expanded="false" data-menu-toggle aria-label="Показать меню">{{ icon('menu') }}</button>
+                <span class="topbar-name">{% block topbar %}Рабочее пространство{% endblock %}</span>
+            </div>
+            <div class="topbar-actions">
+                <span class="local-status"><span></span> Локальная модель</span>
+                <a class="icon-button" href="/profile" aria-label="Личный кабинет" title="Личный кабинет">{{ icon('user') }}</a>
+                <form action="/logout" method="post">
+                    {{ csrf_field(csrf_token) }}
+                    <button class="icon-button" type="submit" aria-label="Выйти" title="Выйти">{{ icon('logout') }}</button>
+                </form>
+            </div>
+        </header>
+        <main id="page-content" class="page-content" tabindex="-1">
+{% else %}
+        <main id="page-content" class="auth-main" tabindex="-1">
+{% endif %}
+            {% with notices = get_flashed_messages(with_categories=true) %}
+                {% for category, message in notices %}
+                    <div class="notice notice-{{ category }}" role="{{ 'alert' if category in ['error', 'danger'] else 'status' }}">
+                        {{ icon('help') }}
+                        <p>{{ message }}</p>
+                    </div>
+                {% endfor %}
+            {% endwith %}
+            {% block content %}{% endblock %}
+        </main>
+{% if current_user %}
+    </div>
+    <button class="navigation-overlay" type="button" data-menu-toggle aria-label="Закрыть меню"></button>
+</div>
+{% endif %}
+</body>
+</html>

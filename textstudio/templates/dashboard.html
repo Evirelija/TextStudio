@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import icon, metric, empty, history_rows %}
+{% block title %}Обзор · TextStudio{% endblock %}
+{% block topbar %}Обзор{% endblock %}
+{% block content %}
+{% set totals = counts|default({}) %}
+{% set latest = recent|default([]) %}
+{% set chart = genre_counts|default([]) %}
+<section class="welcome">
+    <div class="welcome-copy">
+        <p class="eyebrow">Рабочее пространство</p>
+        <h1>Студия текстов</h1>
+        <p>Создавайте черновики с помощью локальной языковой модели, сохраняйте их в проекты и выгружайте готовые документы.</p>
+        <a href="/generate" class="button primary">{{ icon('spark') }} Создать текст</a>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+        <div class="hero-ring ring-one"></div><div class="hero-ring ring-two"></div>
+        <div class="hero-sheet hero-sheet-back"></div>
+        <div class="hero-sheet">
+            <div class="hero-sheet-icon">{{ icon('spark') }}</div>
+            <span></span><span></span><span></span>
+        </div>
+        <div class="hero-plus">{{ icon('plus') }}</div>
+    </div>
+</section>
+
+<section aria-label="Сводка по рабочему пространству" class="metrics-grid">
+    {{ metric('Тексты', totals.get('generations', 0), 'file') }}
+    {{ metric('Проекты', totals.get('projects', 0), 'folder', 'blue') }}
+    {{ metric('Избранное', totals.get('favorites', 0), 'star', 'peach') }}
+    {{ metric('Выгрузки', totals.get('exports', 0), 'download', 'green') }}
+</section>
+
+<div class="dashboard-grid">
+    <section class="card recent-card">
+        <header class="card-head"><div><h2>Последние тексты</h2><p>Недавние работы из вашей истории</p></div><a class="text-link" href="/history">Вся история {{ icon('arrow-right') }}</a></header>
+        {% if latest %}
+            {{ history_rows(latest, genres) }}
+        {% else %}
+            {% call empty('Здесь появятся ваши тексты', 'Откройте генератор, чтобы подготовить первый черновик.') %}
+            <a href="/generate" class="button secondary compact">{{ icon('plus') }} Новый текст</a>
+            {% endcall %}
+        {% endif %}
+    </section>
+    <section class="card genre-card">
+        <header class="card-head"><div><h2>Тексты по жанрам</h2><p>Распределение за всё время</p></div></header>
+        <div class="genre-chart">
+        {% if chart and totals.get('generations', 0) %}
+            {% for entry in chart %}
+                <div class="genre-row">
+                    <div class="genre-caption"><span>{{ genres.get(entry.genre, entry.genre) }}</span><strong>{{ entry.count }}</strong></div>
+                    <progress max="{{ totals.generations }}" value="{{ entry.count }}" aria-label="{{ genres.get(entry.genre, entry.genre) }}"></progress>
+                </div>
+            {% endfor %}
+        {% else %}
+            <div class="genre-placeholder" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+            <p class="muted">Данные появятся после первой генерации.</p>
+        {% endif %}
+        </div>
+        <footer class="card-footer"><a class="text-link" href="/reports">Открыть отчёты {{ icon('arrow-right') }}</a></footer>
+    </section>
+</div>
+{% endblock %}
