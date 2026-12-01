@@ -20,6 +20,10 @@
                     <input type="range" name="default_temperature" id="settings-temp" min="0.2" max="2" step="0.01" value="{{ temperature }}" data-range-output="settings-temp-value">
                     <span class="field-end"><span>Предсказуемее</span><span>Разнообразнее</span></span>
                 </label>
+                <div class="form-grid">
+                    <label class="field">Порядок n-грамм<input name="default_order" type="number" min="2" max="5" step="1" value="{{ values.get('default_order', 3) }}" required></label>
+                    <label class="field">Top-k<input name="default_top_k" type="number" min="1" max="80" step="1" value="{{ values.get('default_top_k', 18) }}" required></label>
+                </div>
             </div>
         </section>
         <section class="card form-card">
@@ -30,13 +34,15 @@
             </div>
         </section>
     </div>
-    <aside class="card form-card">
-        <header class="card-head"><div><h2>Другие параметры</h2></div></header>
+    <nav class="card form-card" aria-labelledby="settings-menu-title">
+        <header class="card-head"><div><h2 id="settings-menu-title">Управление</h2></div></header>
         <ul class="selection-list">
             <li><a href="/profile"><span><strong>Личный кабинет</strong><small>Имя, почта и пароль</small></span>{{ icon('chevron') }}</a></li>
             <li><a href="/models"><span><strong>Профили модели</strong><small>Наборы параметров генерации</small></span>{{ icon('chevron') }}</a></li>
+            <li><a href="/templates"><span><strong>Шаблоны</strong><small>Сохранённые запросы</small></span>{{ icon('chevron') }}</a></li>
+            <li><a href="/corpora"><span><strong>Корпусы</strong><small>Тексты для обучения модели</small></span>{{ icon('chevron') }}</a></li>
             <li><a href="/help"><span><strong>Справка</strong><small>Работа с системой</small></span>{{ icon('chevron') }}</a></li>
         </ul>
-    </aside>
+    </nav>
 </form>
 {% endblock %}
