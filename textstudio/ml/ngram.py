@@ -8,7 +8,8 @@ from .text import BEGIN, END, UNKNOWN, is_word, only_words, stem, topic_words
 
 
 UNIGRAM_SMOOTHING = 0.2
-CONTEXT_SMOOTHING = 0.45
+CONTEXT_PRIOR = 4.0
+CONTEXT_SMOOTHING = 1.4
 UNIGRAM_PROPOSALS = 12
 
 
@@ -30,7 +31,7 @@ class ContextCounts:
         diversity = len(counts)
         # Вес выше у контекстов с большим числом наблюдений и устойчивым
         # набором продолжений. Остальная вероятностная масса идёт на сглаживание.
-        weight = total / (total + CONTEXT_SMOOTHING * diversity)
+        weight = total / (total + CONTEXT_PRIOR + CONTEXT_SMOOTHING * diversity)
         return cls(tokens=counts, total=total, interpolation_weight=weight)
 
     def frequency(self, token):
@@ -174,8 +175,8 @@ class NGramModel:
                     break
             if words < 2:
                 continue
-            score = sum(self.topic_weight(key) for key in overlap)
-            score += sum(self.topic_weight(key) * 0.5 for key in direct_hits)
+            score = sum(self.topic_weight(key) for key in sorted(overlap))
+            score += sum(self.topic_weight(key) * 0.5 for key in sorted(direct_hits))
             key = tuple(prefix)
             ranked[key] = max(score, ranked.get(key, 0))
         return tuple(sorted(ranked.items(), key=lambda pair: (-pair[1], pair[0]))[:20])
