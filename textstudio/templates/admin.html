@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import icon, csrf_field, page_head, role_name, date_label, status, empty %}
+{% block title %}Администрирование · TextStudio{% endblock %}
+{% block topbar %}Администрирование{% endblock %}
+{% macro user_fields(item=none) %}
+{% if not item %}
+<label class="field">Логин<input name="username" autocomplete="off" maxlength="40" required></label>
+{% endif %}
+<div class="form-grid">
+    <label class="field">Имя<input name="display_name" autocomplete="off" maxlength="100" value="{{ item.display_name if item else '' }}" required></label>
+    <label class="field">Почта<input name="email" autocomplete="off" type="email" maxlength="160" value="{{ (item.email or '') if item else '' }}"></label>
+</div>
+<label class="field">Роль<select name="role">{% for role in ['client', 'manager', 'admin'] %}<option value="{{ role }}"{% if item and item.role == role %} selected{% endif %}>{{ role_name(role) }}</option>{% endfor %}</select></label>
+{% if not item %}
+<label class="field">Пароль<input name="password" type="password" minlength="10" maxlength="128" autocomplete="new-password" required><span class="field-help">Минимум 10 символов.</span></label>
+{% else %}
+<label class="check-field"><input type="checkbox" name="active" value="1"{% if item.active %} checked{% endif %}> Учётная запись активна</label>
+{% endif %}
+{% endmacro %}
+{% block content %}
+{% call page_head('Администрирование', 'Управляйте учётными записями, ролями и просматривайте журнал действий.', actions=true) %}
+<button class="button primary" type="button" data-dialog-open="user-create">{{ icon('plus') }} Новый пользователь</button>
+{% endcall %}
+<dialog id="user-create" class="dialog" aria-labelledby="user-create-title">
+    <div class="dialog-head"><div><h2 id="user-create-title">Новый пользователь</h2><p>Задайте роль и пароль для входа в систему.</p></div><button class="icon-button" type="button" data-dialog-close aria-label="Закрыть">{{ icon('close') }}</button></div>
+    <div class="dialog-body">
+        <form class="stack-form" action="/admin" method="post">
+            {{ csrf_field(csrf_token) }}
+            {{ user_fields() }}
+            <div class="row-actions"><button class="button quiet" type="button" data-dialog-close>Отмена</button><button class="button primary" type="submit">Создать</button></div>
+        </form>
+    </div>
+</dialog>
+<div class="stack">
+    <section class="card">
+        <header class="card-head"><div><h2>Учётные записи</h2><p>Пользователей: {{ users|default([])|length }}</p></div><div class="square-icon tone-blue">{{ icon('user') }}</div></header>
+        <div class="table-scroll">
+            <table>
+                <thead><tr><th scope="col">Пользователь</th><th scope="col">Роль</th><th scope="col">Статус</th><th scope="col">Создан</th><th scope="col"><span class="sr-only">Изменить</span></th></tr></thead>
+                <tbody>
+                {% for item in users|default([]) %}
+                    <tr><td><strong>{{ item.display_name }}</strong><small class="table-subtitle">{{ item.username }}{% if item.email %} · {{ item.email }}{% endif %}</small></td><td>{{ role_name(item.role) }}</td><td>{{ status(item) }}</td><td>{{ date_label(item.created_at) }}</td><td>{% if item.id != current_user.id %}<button class="icon-button" type="button" data-dialog-open="user-{{ item.id }}" aria-label="Изменить пользователя {{ item.username }}">{{ icon('edit') }}</button>{% else %}<a class="text-link" href="/profile">Мой профиль</a>{% endif %}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% for item in users|default([]) if item.id != current_user.id %}
+        <dialog class="dialog" id="user-{{ item.id }}" aria-labelledby="user-{{ item.id }}-title">
+            <div class="dialog-head"><div><h2 id="user-{{ item.id }}-title">Редактировать пользователя</h2><p>{{ item.username }}</p></div><button class="icon-button" type="button" data-dialog-close aria-label="Закрыть">{{ icon('close') }}</button></div>
+            <div class="dialog-body">
+                <form class="stack-form" action="/admin/{{ item.id }}" method="post">
+                    {{ csrf_field(csrf_token) }}
+                    {{ user_fields(item) }}
+                    <div class="row-actions"><button class="button quiet" type="button" data-dialog-close>Отмена</button><button class="button primary" type="submit">Сохранить</button></div>
+                </form>
+            </div>
+        </dialog>
+        {% endfor %}
+    </section>
+    <section class="card">
+        <header class="card-head"><div><h2>Журнал действий</h2><p>Последние события, записанные сервером.</p></div><div class="square-icon">{{ icon('clock') }}</div></header>
+        {% if audit|default([]) %}
+        <div class="table-scroll">
+            <table>
+                <thead><tr><th scope="col">Дата</th><th scope="col">Пользователь</th><th scope="col">Действие</th><th scope="col">Объект</th></tr></thead>
+                <tbody>
+                {% for event in audit %}
+                    <tr><td>{{ event.created_at }}</td><td>{{ event.actor_username or event.username or 'Система' }}</td><td>{{ event.action }}</td><td>{{ event.entity_type or '—' }}{% if event.entity_id %} №{{ event.entity_id }}{% endif %}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}{{ empty('Журнал пуст', 'События появятся после входа и работы с приложением.', 'clock') }}{% endif %}
+    </section>
+</div>
+{% endblock %}

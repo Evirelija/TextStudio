@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import icon, page_head, metric, empty, date_label %}
+{% block title %}Отчёты · TextStudio{% endblock %}
+{% block topbar %}Отчёты{% endblock %}
+{% block content %}
+{% set totals = counts|default({}) %}
+{% set days = daily|default([]) %}
+{% set maximum = days|map(attribute='count')|max|default(0) %}
+{{ page_head('Отчёты', 'Статистика генерации, выгрузок и оценок для вашей учётной записи.') }}
+<section aria-label="Сводка отчёта" class="metrics-grid">
+    {{ metric('Тексты', totals.get('generations', 0), 'file') }}
+    {{ metric('Корпуса', totals.get('datasets', 0), 'books', 'blue') }}
+    {{ metric('Выгрузки', totals.get('exports', 0), 'download', 'green') }}
+    {{ metric('Средняя оценка', (average_rating|round(1) ~ '/5') if average_rating|default(none) is not none else '—', 'star', 'peach') }}
+</section>
+<div class="dashboard-grid">
+    <section class="card">
+        <header class="card-head"><div><h2>Тексты по дням</h2><p>Число документов, созданных в выбранном периоде.</p></div></header>
+        {% if maximum %}
+        <div class="chart-list">
+            {% for day in days %}
+            <div class="chart-list-row"><time datetime="{{ day.day }}">{{ (day.day|string)[5:] }}</time><progress value="{{ day.count }}" max="{{ maximum }}" aria-label="{{ day.day }}"></progress><strong>{{ day.count }}</strong></div>
+            {% endfor %}
+        </div>
+        {% else %}{{ empty('Нет данных за период', 'Создайте текст, чтобы начать собирать статистику.', 'chart') }}{% endif %}
+    </section>
+    <section class="card">
+        <header class="card-head"><div><h2>Форматы выгрузки</h2><p>Число сохранений по формату.</p></div></header>
+        <div class="genre-chart">
+        {% if exports_by_format|default([]) and totals.get('exports', 0) %}
+            {% for entry in exports_by_format %}
+            <div class="genre-row"><div class="genre-caption"><span>{{ entry.format|upper }}</span><strong>{{ entry.count }}</strong></div><progress value="{{ entry.count }}" max="{{ totals.exports }}" aria-label="{{ entry.format }}"></progress></div>
+            {% endfor %}
+        {% else %}<p class="muted">Нет выгруженных документов.</p>{% endif %}
+        </div>
+    </section>
+</div>
+<section class="card report-history">
+    <header class="card-head"><div><h2>Последние выгрузки</h2></div></header>
+    {% if exports|default([]) %}
+    <div class="table-scroll">
+        <table>
+            <thead><tr><th scope="col">Документ</th><th scope="col">Формат</th><th scope="col">Дата</th></tr></thead>
+            <tbody>{% for item in exports %}
+                <tr><td><a class="table-title" href="/history/{{ item.generation_id }}">{{ item.generation_title or item.title or item.filename }}</a></td><td><span class="badge badge-neutral">{{ item.format|upper }}</span></td><td>{{ date_label(item.created_at) }}</td></tr>
+            {% endfor %}</tbody>
+        </table>
+    </div>
+    {% else %}{{ empty('Выгрузок пока нет', 'Чтобы скачать файл, откройте любой текст в истории.', 'download') }}{% endif %}
+</section>
+{% endblock %}

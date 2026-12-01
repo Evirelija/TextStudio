@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import icon, csrf_field, page_head, genre_options, lengths %}
+{% block title %}Настройки · TextStudio{% endblock %}
+{% block topbar %}Настройки{% endblock %}
+{% block content %}
+{% set values = settings|default({}) %}
+{{ page_head('Настройки', 'Выберите параметры, с которыми будет открываться генератор.') }}
+<form class="editor-grid" method="post" action="/settings">
+    {{ csrf_field(csrf_token) }}
+    <div class="stack">
+        <section class="card form-card">
+            <header class="card-head"><div><h2>По умолчанию</h2><p>Эти значения можно изменить в отдельном запросе.</p></div><div class="square-icon">{{ icon('sliders') }}</div></header>
+            <div class="form-content stack-form">
+                <div class="form-grid">
+                    <label class="field">Жанр<select name="default_genre">{{ genre_options(genres, values.get('default_genre', 'general')) }}</select></label>
+                    <label class="field">Максимальная длина<select name="default_length">{{ lengths(values.get('default_length', 95)) }}</select></label>
+                </div>
+                {% set temperature = values.get('default_temperature', 0.85) %}
+                <label class="field"><span class="field-end"><span>Температура</span><output id="settings-temp-value" for="settings-temp">{{ temperature }}</output></span>
+                    <input type="range" name="default_temperature" id="settings-temp" min="0.2" max="2" step="0.01" value="{{ temperature }}" data-range-output="settings-temp-value">
+                    <span class="field-end"><span>Предсказуемее</span><span>Разнообразнее</span></span>
+                </label>
+            </div>
+        </section>
+        <section class="card form-card">
+            <header class="card-head"><div><h2>Внешний вид</h2><p>Тема применяется ко всем страницам вашего кабинета.</p></div></header>
+            <div class="form-content stack-form">
+                <label class="field">Тема<select name="theme">{% for key, label in [('light', 'Светлая'), ('dark', 'Тёмная'), ('system', 'Как в системе')] %}<option value="{{ key }}"{% if values.get('theme', 'light') == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+                <div class="row-actions"><button class="button primary" type="submit">{{ icon('check') }} Сохранить настройки</button></div>
+            </div>
+        </section>
+    </div>
+    <aside class="card form-card">
+        <header class="card-head"><div><h2>Другие параметры</h2></div></header>
+        <ul class="selection-list">
+            <li><a href="/profile"><span><strong>Личный кабинет</strong><small>Имя, почта и пароль</small></span>{{ icon('chevron') }}</a></li>
+            <li><a href="/models"><span><strong>Профили модели</strong><small>Наборы параметров генерации</small></span>{{ icon('chevron') }}</a></li>
+            <li><a href="/help"><span><strong>Справка</strong><small>Работа с системой</small></span>{{ icon('chevron') }}</a></li>
+        </ul>
+    </aside>
+</form>
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import icon, csrf_field, page_head, role_name, date_label %}
+{% block title %}Личный кабинет · TextStudio{% endblock %}
+{% block topbar %}Личный кабинет{% endblock %}
+{% block content %}
+{{ page_head('Личный кабинет', 'Управляйте данными учётной записи.') }}
+<div class="editor-grid">
+    <div class="stack">
+        <section class="card form-card">
+            <header class="card-head"><div><h2>Личные данные</h2><p>Имя отображается в рабочем пространстве.</p></div><div class="square-icon">{{ icon('user') }}</div></header>
+            <div class="form-content">
+                <form class="stack-form" action="/profile" method="post">
+                    {{ csrf_field(csrf_token) }}
+                    <div class="form-grid">
+                        <label class="field">Отображаемое имя<input name="display_name" required maxlength="100" value="{{ current_user.display_name }}" autocomplete="name"></label>
+                        <label class="field">Электронная почта<input name="email" type="email" maxlength="160" value="{{ current_user.email or '' }}" autocomplete="email"></label>
+                    </div>
+                    <div class="row-actions"><button class="button primary" type="submit">{{ icon('check') }} Сохранить данные</button></div>
+                </form>
+            </div>
+        </section>
+        <section class="card form-card">
+            <header class="card-head"><div><h2>Смена пароля</h2><p>Введите текущий пароль и задайте новый.</p></div><div class="square-icon tone-blue">{{ icon('shield') }}</div></header>
+            <div class="form-content">
+                <form class="stack-form" action="/profile/password" method="post">
+                    {{ csrf_field(csrf_token) }}
+                    <label class="field">Текущий пароль<input name="current_password" type="password" maxlength="128" autocomplete="current-password" required></label>
+                    <label class="field">Новый пароль<input name="new_password" type="password" minlength="10" maxlength="128" autocomplete="new-password" required><span class="field-help">Минимум 10 символов.</span></label>
+                    <div class="row-actions"><button class="button secondary" type="submit">Сменить пароль</button></div>
+                </form>
+            </div>
+        </section>
+    </div>
+    <aside class="card form-card">
+        <header class="card-head"><div><h2>Моя учётная запись</h2></div></header>
+        <div class="form-content">
+            <div class="profile-identity"><span class="avatar avatar-large">{{ (current_user.display_name or current_user.username)[:1]|upper }}</span><div><strong>{{ current_user.display_name }}</strong><p>{{ role_name(current_user.role) }}</p></div></div>
+            <dl class="key-values"><div><dt>Логин</dt><dd>{{ current_user.username }}</dd></div><div><dt>Дата регистрации</dt><dd>{{ date_label(current_user.created_at) }}</dd></div><div><dt>Последний вход</dt><dd>{{ date_label(current_user.last_login_at) }}</dd></div></dl>
+        </div>
+    </aside>
+</div>
+{% endblock %}
