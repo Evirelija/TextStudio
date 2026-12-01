@@ -36,6 +36,7 @@ def login():
 @pages.post('/logout')
 @signed_in
 def logout():
+    store().logout(g.user)
     session.clear()
     return redirect('/login', code=303)
 

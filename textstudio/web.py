@@ -5,7 +5,7 @@ import logging
 from pathlib import Path
 import secrets
 
-from flask import Flask, flash, g, redirect, render_template, request, session
+from flask import Flask, g, render_template, request, session
 from werkzeug.exceptions import HTTPException
 
 from .config import ALLOWED_HOSTS, MAX_REQUEST_BYTES, Paths, default_directory
