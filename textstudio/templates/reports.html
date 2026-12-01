@@ -6,7 +6,9 @@
 {% set totals = counts|default({}) %}
 {% set days = daily|default([]) %}
 {% set maximum = days|map(attribute='count')|max|default(0) %}
-{{ page_head('Отчёты', 'Статистика генерации, выгрузок и оценок для вашей учётной записи.') }}
+{% call page_head('Отчёты', 'Статистика генерации, выгрузок и оценок для вашей учётной записи.', actions=true) %}
+<a class="button secondary" href="/reports/export">{{ icon('download') }} Скачать отчёт</a>
+{% endcall %}
 <section aria-label="Сводка отчёта" class="metrics-grid">
     {{ metric('Тексты', totals.get('generations', 0), 'file') }}
     {{ metric('Корпуса', totals.get('datasets', 0), 'books', 'blue') }}
@@ -15,7 +17,7 @@
 </section>
 <div class="dashboard-grid">
     <section class="card">
-        <header class="card-head"><div><h2>Тексты по дням</h2><p>Число документов, созданных в выбранном периоде.</p></div></header>
+        <header class="card-head"><div><h2>Тексты по дням</h2><p>Число документов, созданных за последние дни.</p></div></header>
         {% if maximum %}
         <div class="chart-list">
             {% for day in days %}

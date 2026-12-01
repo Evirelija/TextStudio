@@ -39,7 +39,7 @@ class Export:
 
 
 def office_text(value):
-    return INVALID_XML_CHARS.sub('', str(value or ''))
+    return INVALID_XML_CHARS.sub('', str('' if value is None else value))
 
 
 def filename(title, entity_id, suffix):
@@ -69,7 +69,7 @@ def generation_metadata(record):
 def csv_value(value):
     if not isinstance(value, str):
         return value
-    if value.lstrip().startswith(('=', '+', '-', '@', '\t', '\r')):
+    if value.startswith(('\t', '\r', '\n')) or value.lstrip().startswith(('=', '+', '-', '@')):
         # Текст пользователя должен оставаться текстом при открытии CSV в таблице.
         return "'" + value
     return value
@@ -208,7 +208,10 @@ def build_statistics(statistics):
     book.properties.title = 'Отчёт об использовании TextStudio'
     totals = book.active
     totals.title = 'Сводка'
-    labels = {'generations': 'Тексты', 'projects': 'Проекты', 'favorites': 'Избранное', 'exports': 'Экспорт', 'datasets': 'Корпусы'}
+    labels = {
+        'generations': 'Тексты', 'projects': 'Проекты', 'favorites': 'Избранное',
+        'exports': 'Экспорт', 'datasets': 'Корпусы', 'evaluations': 'Оценки модели',
+    }
     rows = [(labels.get(key, key), value) for key, value in statistics['counts'].items()]
     if statistics.get('average_rating') is not None:
         rows.append(('Средняя оценка', statistics['average_rating']))
