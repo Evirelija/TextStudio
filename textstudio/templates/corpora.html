@@ -35,7 +35,7 @@
                     <thead><tr><th scope="col">Документ</th><th scope="col">Символы</th><th scope="col">Добавлен</th><th scope="col"><span class="sr-only">Удаление</span></th></tr></thead>
                     <tbody>
                     {% for item in current.documents %}
-                    <tr><td><strong>{{ item.filename }}</strong></td><td>{{ item.character_count }}</td><td>{{ date_label(item.created_at) }}</td><td><form action="/corpora/{{ current.id }}/documents/{{ item.id }}/delete" method="post" data-confirm="Удалить файл из корпуса?">{{ csrf_field(csrf_token) }}<button class="icon-button danger-text" type="submit" aria-label="Удалить {{ item.filename }}">{{ icon('trash') }}</button></form></td></tr>
+                    <tr><td><a class="table-title" href="/corpora/{{ current.id }}/documents/{{ item.id }}/download" title="Скачать {{ item.filename }}">{{ item.filename }}</a></td><td>{{ item.character_count }}</td><td>{{ date_label(item.created_at) }}</td><td><form action="/corpora/{{ current.id }}/documents/{{ item.id }}/delete" method="post" data-confirm="Удалить файл из корпуса?">{{ csrf_field(csrf_token) }}<button class="icon-button danger-text" type="submit" aria-label="Удалить {{ item.filename }}">{{ icon('trash') }}</button></form></td></tr>
                     {% endfor %}
                     </tbody>
                 </table>
@@ -62,7 +62,7 @@
                 <form class="stack-form" action="/corpora/import" method="post" enctype="multipart/form-data" data-busy>
                     {{ csrf_field(csrf_token) }}
                     <input type="hidden" name="dataset_id" value="{{ current.id }}">
-                    <label class="field file-zone">{{ icon('upload') }} Выберите текстовый файл<input type="file" name="file" accept=".txt,text/plain" required><span class="field-help">Формат TXT, кодировка UTF-8.</span></label>
+                    <label class="field file-zone">{{ icon('upload') }} Выберите текстовый файл<input type="file" name="file" accept=".txt,text/plain" data-max-file-bytes="524288" required><span class="field-help">TXT в кодировке UTF-8, до 512 КиБ.</span></label>
                     <button type="submit" class="button primary" data-busy-label="Импорт…">{{ icon('upload') }} Импортировать</button>
                 </form>
             </div>

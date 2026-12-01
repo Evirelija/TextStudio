@@ -15,10 +15,20 @@
             <form class="stack-form" method="post" action="/login">
                 {{ csrf_field(csrf_token) }}
                 {% if next|default('') %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
-                <label class="field">Логин<input name="username" value="{{ (form|default({})).get('username', '') }}" autocomplete="username" autofocus required maxlength="40" placeholder="Логин пользователя"></label>
-                <label class="field">Пароль<input type="password" name="password" autocomplete="current-password" required maxlength="256" placeholder="Ваш пароль"></label>
+                <label class="field">Логин<input id="login-username" name="username" value="{{ (form|default({})).get('username', '') }}" autocomplete="username" autofocus required maxlength="40" placeholder="Логин пользователя"></label>
+                <label class="field">Пароль<input id="login-password" type="password" name="password" autocomplete="current-password" required maxlength="256" placeholder="Ваш пароль"></label>
                 <button type="submit" class="button primary">{{ icon('arrow-right') }} Войти</button>
             </form>
+            {% if demo_enabled|default(false) %}
+            <details class="form-details demo-logins">
+                <summary>Демонстрационные учётные записи</summary>
+                <div class="chips" aria-label="Заполнить форму выбранной учётной записью">
+                    <button type="button" class="chip" data-demo-username="admin" data-demo-password="AdminDemo!2026">Администратор</button>
+                    <button type="button" class="chip" data-demo-username="manager" data-demo-password="ManagerDemo!2026">Менеджер</button>
+                    <button type="button" class="chip" data-demo-username="client" data-demo-password="ClientDemo!2026">Клиент</button>
+                </div>
+            </details>
+            {% endif %}
         </div>
         <p class="login-author">Фурдман Ксения Александровна · Выпускная квалификационная работа</p>
     </section>
