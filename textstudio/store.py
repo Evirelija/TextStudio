@@ -987,12 +987,17 @@ class Store:
             (generation_id,),
         ).fetchone()[0]
 
-    def restore_revision(self, user, generation_id, version):
+    def restore_revision(self, user, generation_id, version, *, expected_version=None):
         owner_id = user["id"]
         with self.db.transaction() as connection:
             generation = self._owned(connection, "generations", generation_id, owner_id)
             generation_id = generation["id"]
             version = _integer(version, "Версия текста", 1, INTEGER_MAX)
+            next_version = self._next_version(connection, generation_id)
+            if expected_version not in (None, ""):
+                expected = _integer(expected_version, "Текущая версия текста", 1, INTEGER_MAX)
+                if expected != next_version - 1:
+                    raise Conflict("Текст изменился. Проверьте актуальную версию перед восстановлением.")
             previous = _find(
                 connection,
                 "SELECT * FROM generation_revisions WHERE generation_id = ? AND version = ?",
@@ -1001,7 +1006,6 @@ class Store:
             )
             content = tuple(previous[key] for key in ("title", "content", "notes"))
             quality = tuple(previous[key] for key in ("score", "word_count", "sentence_count", "metrics"))
-            next_version = self._next_version(connection, generation_id)
             self._record_revision(connection, generation_id, next_version, owner_id, *content, quality)
             self._update_generation(connection, generation_id, *content, quality, generation["project_id"])
             _audit(connection, owner_id, "generation.restore", "generation", generation_id, str(version))

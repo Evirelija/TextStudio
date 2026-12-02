@@ -174,7 +174,6 @@ def history():
 @signed_in
 def generation(generation_id):
     library = store()
-    record = library.get_generation(g.user, generation_id)
     fields = {}
     status = 200
     if request.method == 'POST':
@@ -188,7 +187,8 @@ def generation(generation_id):
         else:
             flash('Изменения сохранены.', 'success')
             return redirect(f'/history/{generation_id}', code=303)
-    return render_template('generation.html', generation=record, form=fields, formats=FORMATS), status
+    record = library.get_generation(g.user, generation_id)
+    return render_template('generation.html', generation=record, form=fields, formats=FORMATS, conflict=status == 409), status
 
 
 @pages.post('/history/<int:generation_id>/favorite')
@@ -206,7 +206,11 @@ def feedback(generation_id):
 @pages.post('/history/<int:generation_id>/revisions/<int:version>/restore')
 @signed_in
 def restore_revision(generation_id, version):
-    return form_redirect(lambda: store().restore_revision(g.user, generation_id, version), 'Версия восстановлена.', f'/history/{generation_id}')
+    expected_version = request.form.get('version')
+    return form_redirect(
+        lambda: store().restore_revision(g.user, generation_id, version, expected_version=expected_version),
+        'Версия восстановлена.', f'/history/{generation_id}',
+    )
 
 
 @pages.post('/history/<int:generation_id>/delete')

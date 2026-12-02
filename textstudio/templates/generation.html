@@ -27,7 +27,7 @@
                 <form class="stack-form" action="/history/{{ generation.id }}" method="post">
                     {{ csrf_field(csrf_token) }}
                     {% set values = form|default({}) %}
-                    {% if generation.version is defined %}<input type="hidden" name="version" value="{{ generation.version }}">{% endif %}
+                    {% if generation.version is defined %}<input type="hidden" name="version" value="{{ values.get('version', generation.version) }}">{% endif %}
                     <label class="field">Заголовок<input maxlength="150" required name="title" value="{{ values.get('title', generation.title) }}"></label>
                     <label class="field">Текст<textarea id="generation-content" name="content" rows="15" maxlength="15000" required data-length-counter="content-counter">{{ values.get('content', generation.content) }}</textarea><span class="field-end"><span id="copy-status" role="status"></span><span id="content-counter">{{ generation.content|length }}/15000</span></span></label>
                     <div class="form-grid">
@@ -35,7 +35,12 @@
                         <label class="field">Метки<input name="tags" maxlength="150" value="{{ values.get('tags', generation.tags|default([])|join(', ')) }}" placeholder="Через запятую"><span class="field-help">Например: черновик, русская версия</span></label>
                     </div>
                     <input type="hidden" name="tag_state" value="{{ values.get('tag_state', generation.tag_state) }}">
+                    {% if conflict %}
+                    <p class="field-help">Скопируйте правки из этой вкладки и откройте актуальный текст перед сохранением.</p>
+                    <div class="row-actions"><a class="button secondary" href="/history/{{ generation.id }}">Открыть актуальную версию</a></div>
+                    {% else %}
                     <div class="row-actions"><button class="button primary" type="submit">{{ icon('check') }} Сохранить</button></div>
+                    {% endif %}
                 </form>
             </div>
         </section>
