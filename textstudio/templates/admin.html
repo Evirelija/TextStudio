@@ -65,7 +65,7 @@
                 <thead><tr><th scope="col">Дата</th><th scope="col">Пользователь</th><th scope="col">Действие</th><th scope="col">Объект</th></tr></thead>
                 <tbody>
                 {% for event in audit %}
-                    <tr><td>{{ event.created_at }}</td><td>{{ event.actor_username or event.username or 'Система' }}</td><td>{{ event.action }}</td><td>{{ event.entity_type or '—' }}{% if event.entity_id %} №{{ event.entity_id }}{% endif %}</td></tr>
+                    <tr><td>{{ event.created_at }}</td><td>{{ event.username or 'Система' }}</td><td>{{ event.action }}</td><td>{{ event.target_type }}{% if event.target_id is not none %} №{{ event.target_id }}{% endif %}</td></tr>
                 {% endfor %}
                 </tbody>
             </table>

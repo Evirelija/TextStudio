@@ -69,6 +69,15 @@ class TextStudioTest(unittest.TestCase):
         self.post(client, "/settings", expected=400, csrf_token=self.csrf(admin), theme="dark")
         self.assertEqual(self.store.get_settings(account)["theme"], "light")
 
+    def test_admin_audit_displays_target(self):
+        browser, _ = self.browser_for("admin")
+        self.post(browser, "/admin", username="audit_target", display_name="Проверка журнала",
+                  role="client", password="AuditTarget!2026")
+        with self.app.extensions["database"].read() as connection:
+            user = connection.execute("SELECT id FROM users WHERE username = 'audit_target'").fetchone()
+        page = browser.get("/admin").get_data(as_text=True)
+        self.assertIn(f"<td>user.create</td><td>user №{user['id']}</td>", page)
+
     def test_variants_are_repeatable_and_private(self):
         browser, account = self.browser_for("client")
         first_path, _ = self.generate(browser, "Первый повтор генерации", variants=2)
