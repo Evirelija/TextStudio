@@ -164,8 +164,9 @@ def history():
         'favorite': checkbox(request.args.get('favorite')),
         'genre': genre,
     }
+    pagination = store().paginate_generations(g.user, page=request.args.get('page', '1'), **filters)
     return render_template(
-        'history.html', generations=store().list_generations(g.user, **filters),
+        'history.html', pagination=pagination,
         projects=store().list_projects(g.user), filters=filters,
     )
 

@@ -3,8 +3,11 @@
 {% block title %}История · TextStudio{% endblock %}
 {% block topbar %}История{% endblock %}
 {% block content %}
-{% set results = generations|default([]) %}
-{% set selected = filters|default({}) %}
+{% set results = pagination['items'] %}
+{% set selected = filters %}
+{% macro page_url(number) -%}
+{{ url_for('workspace.history', page=number, query=selected.query or none, genre=selected.genre or none, project_id=selected.project_id, favorite='1' if selected.favorite else none) }}
+{%- endmacro %}
 {% call page_head('История текстов', 'Найдите текст, продолжите редактирование или выгрузите документ.', actions=true) %}
 <a class="button primary" href="/generate">{{ icon('spark') }} Создать текст</a>
 {% endcall %}
@@ -16,13 +19,24 @@
     <div class="filter-actions"><button class="button secondary" type="submit">{{ icon('search') }} Найти</button><a class="button quiet" href="/history">Сбросить</a></div>
 </form>
 <section class="card">
-    <header class="card-head"><div><h2>Тексты</h2><p>Найдено: {{ results|length }}</p></div></header>
+    <header class="card-head"><div><h2>Тексты</h2><p>Найдено: {{ pagination.total }}</p></div></header>
     {% if results %}
         {{ history_rows(results, genres) }}
     {% else %}
         {% call empty('Тексты не найдены', 'Измените условия поиска или создайте новый текст.', 'search') %}
         <a class="button secondary compact" href="/generate">{{ icon('plus') }} Создать текст</a>
         {% endcall %}
+    {% endif %}
+    {% if pagination.pages > 1 %}
+    <nav class="card-footer row-actions" aria-label="Страницы истории">
+        {% if pagination.page > 1 %}
+        <a class="button secondary compact" rel="prev" href="{{ page_url(pagination.page - 1) }}">{{ icon('arrow-left') }} Назад</a>
+        {% endif %}
+        <span class="muted">Страница {{ pagination.page }} из {{ pagination.pages }}</span>
+        {% if pagination.page < pagination.pages %}
+        <a class="button secondary compact" rel="next" href="{{ page_url(pagination.page + 1) }}">Вперёд {{ icon('arrow-right') }}</a>
+        {% endif %}
+    </nav>
     {% endif %}
 </section>
 {% endblock %}

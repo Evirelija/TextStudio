@@ -733,7 +733,8 @@ class Store:
                   LEFT JOIN model_profiles m ON m.id = g.profile_id
                   LEFT JOIN favorites f ON f.generation_id = g.id AND f.user_id = g.owner_id"""
 
-    def _generation_list(self, connection, user_id, query, project_id, favorite, limit, genre):
+    @staticmethod
+    def _generation_filters(connection, user_id, query, project_id, favorite, genre):
         criteria = ["g.owner_id = ?"]
         bindings = [user_id]
         if project_id not in (None, ""):
@@ -743,7 +744,9 @@ class Store:
             criteria.append("g.genre = ?")
             bindings.append(_choice(genre, "Жанр", GENRES))
         if favorite:
-            criteria.append("f.user_id IS NOT NULL")
+            criteria.append("""EXISTS (
+                SELECT 1 FROM favorites f WHERE f.generation_id = g.id AND f.user_id = g.owner_id
+            )""")
         if query:
             # Встроенная SQLite-функция LOWER не приводит кириллицу к общему регистру.
             connection.create_function("text_key", 1, _search_key, deterministic=True)
@@ -754,10 +757,17 @@ class Store:
                         WHERE gt.generation_id = g.id AND INSTR(ta.search_key, ?) > 0)
             )""")
             bindings.extend([_search_key(query)] * 4)
-        sql = self._generation_query() + f" WHERE {' AND '.join(criteria)} ORDER BY g.updated_at DESC, g.id DESC LIMIT ?"
-        generations = _rows(connection.execute(sql, (*bindings, limit)))
+        return " WHERE " + " AND ".join(criteria), bindings
+
+    def _read_generation_page(self, connection, where, bindings, limit, offset=0):
+        sql = self._generation_query() + where + " ORDER BY g.updated_at DESC, g.id DESC LIMIT ? OFFSET ?"
+        generations = _rows(connection.execute(sql, (*bindings, limit, offset)))
         self._decorate_generations(connection, generations)
         return generations
+
+    def _generation_list(self, connection, user_id, query, project_id, favorite, limit, genre):
+        where, bindings = self._generation_filters(connection, user_id, query, project_id, favorite, genre)
+        return self._read_generation_page(connection, where, bindings, limit)
 
     @staticmethod
     def _decorate_generations(connection, generations):
@@ -783,6 +793,21 @@ class Store:
         limit = _integer(limit, "Число текстов", 1, 250)
         with self.db.snapshot() as connection:
             return self._generation_list(connection, user["id"], query, project_id, favorite, limit, genre)
+
+    def paginate_generations(self, user, query="", project_id=None, favorite=False, genre=None, *, page=1, page_size=25):
+        query = _text(query, "Поисковая строка", 200)
+        page = _integer(page, "Номер страницы", 1, INTEGER_MAX)
+        page_size = _integer(page_size, "Число текстов на странице", 1, 250)
+        with self.db.snapshot() as connection:
+            where, bindings = self._generation_filters(connection, user["id"], query, project_id, favorite, genre)
+            # Счётчик и записи читаются из одного снимка БД с одинаковыми фильтрами.
+            total = connection.execute("SELECT COUNT(*) FROM generations g" + where, bindings).fetchone()[0]
+            pages = max(1, (total + page_size - 1) // page_size)
+            if page > pages:
+                raise NotFound("Такой страницы истории нет. Вернитесь к списку текстов и проверьте фильтры.")
+            offset = (page - 1) * page_size
+            items = self._read_generation_page(connection, where, bindings, page_size, offset)
+        return {"items": items, "total": total, "page": page, "pages": pages}
 
     def get_generation(self, user, generation_id):
         with self.db.snapshot() as connection:
