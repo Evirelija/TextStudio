@@ -119,6 +119,18 @@ class TextStudioTest(unittest.TestCase):
         else:
             self.fail("В XLSX отсутствует строка начального числа генератора.")
 
+    def test_reports_preserve_deleted_export_without_link(self):
+        browser, _ = self.browser_for("client")
+        title = "Выгруженный тестовый текст"
+        path, _ = self.generate(browser, title)
+        self.assertEqual(browser.get(path + "/export/txt").status_code, 200)
+        self.assertIn(f'href="{path}">{title}</a>', browser.get("/reports").get_data(as_text=True))
+        self.post(browser, path + "/delete")
+        page = browser.get("/reports").get_data(as_text=True)
+        self.assertIn(title, page)
+        self.assertNotIn(f'href="{path}"', page)
+        self.assertNotIn('href="/history/None"', page)
+
     def test_revision_conflict_and_restore(self):
         browser, account = self.browser_for("client")
         path, generation_id = self.generate(browser, "Проверка истории версий")

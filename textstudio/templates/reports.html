@@ -44,7 +44,18 @@
         <table>
             <thead><tr><th scope="col">Документ</th><th scope="col">Формат</th><th scope="col">Дата</th></tr></thead>
             <tbody>{% for item in exports %}
-                <tr><td><a class="table-title" href="/history/{{ item.generation_id }}">{{ item.generation_title or item.title or item.filename }}</a></td><td><span class="badge badge-neutral">{{ item.format|upper }}</span></td><td>{{ date_label(item.created_at) }}</td></tr>
+                {% set export_title = item.generation_title or item.filename %}
+                <tr>
+                    <td>
+                        {% if item.generation_id is not none %}
+                        <a class="table-title" href="/history/{{ item.generation_id }}">{{ export_title }}</a>
+                        {% else %}
+                        <strong>{{ export_title }}</strong>
+                        {% endif %}
+                    </td>
+                    <td><span class="badge badge-neutral">{{ item.format|upper }}</span></td>
+                    <td>{{ date_label(item.created_at) }}</td>
+                </tr>
             {% endfor %}</tbody>
         </table>
     </div>
