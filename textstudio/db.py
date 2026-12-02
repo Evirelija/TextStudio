@@ -6,9 +6,10 @@ from hmac import compare_digest
 from pathlib import Path
 from secrets import token_bytes
 import sqlite3
+from time import monotonic, sleep
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 PASSWORD_ITERATIONS = 600_000
 MAX_PASSWORD_LENGTH = 128
 DEMO_ACCOUNTS = (
@@ -131,17 +132,105 @@ class Database:
     def initialize(self, demo=False):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.read() as connection:
-            version = connection.execute("PRAGMA user_version").fetchone()[0]
-            if version not in (0, SCHEMA_VERSION):
-                raise RuntimeError(f"Версия схемы {version} не поддерживается приложением.")
-            connection.execute("PRAGMA journal_mode = WAL")
-            if version == 0:
-                schema = self.schema_path.read_text(encoding="utf-8-sig")
-                # executescript открывает свою транзакцию явными командами из этой строки.
-                connection.executescript(f"BEGIN IMMEDIATE;\n{schema}\nCOMMIT;")
+            self._initialize_schema(connection)
+            self._enable_wal(connection)
         if demo:
             self._seed_demo()
         return self
+
+    def _initialize_schema(self, connection):
+        # Параметр действует на это соединение и меняется только до начала транзакции.
+        # При замене родительской таблицы отключаем каскады и проверяем все связи перед фиксацией.
+        connection.execute("PRAGMA foreign_keys = OFF")
+        try:
+            connection.execute("BEGIN IMMEDIATE")
+            version = connection.execute("PRAGMA user_version").fetchone()[0]
+            if version == 0:
+                self._create_schema(connection)
+            elif version == 1:
+                self._migrate_generation_ids(connection)
+            elif version != SCHEMA_VERSION:
+                raise RuntimeError(f"Версия схемы {version} не поддерживается приложением.")
+            if version != SCHEMA_VERSION:
+                if connection.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION:
+                    raise RuntimeError("После обновления база имеет неверную версию схемы.")
+                if connection.execute("PRAGMA foreign_key_check").fetchone() is not None:
+                    raise RuntimeError("База содержит нарушенные внешние связи. Обновление отменено.")
+            connection.commit()
+        except BaseException:
+            connection.rollback()
+            raise
+        finally:
+            connection.execute("PRAGMA foreign_keys = ON")
+
+    def _create_schema(self, connection):
+        # executescript фиксирует ранее открытую транзакцию. Выполняем команды по одной,
+        # чтобы блокировка, чтение версии и создание схемы были одной операцией.
+        pending = ""
+        with self.schema_path.open(encoding="utf-8-sig") as schema:
+            for line in schema:
+                pending += line
+                if sqlite3.complete_statement(pending):
+                    connection.execute(pending)
+                    pending = ""
+        if pending.strip():
+            connection.execute(pending)
+
+    @staticmethod
+    def _migrate_generation_ids(connection):
+        """Переносит тексты и сохраняет идентификаторы, доступные в старых ссылках и журнале."""
+        old_table = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'generations'"
+        ).fetchone()
+        old_name = "CREATE TABLE generations"
+        old_key = "id INTEGER PRIMARY KEY,"
+        if old_table is None or not old_table["sql"].startswith(old_name) or old_key not in old_table["sql"]:
+            raise RuntimeError("Таблица текстов не соответствует ожидаемой схеме версии 1.")
+        indexes_and_triggers = connection.execute(
+            """SELECT sql FROM sqlite_master WHERE tbl_name = 'generations'
+               AND type IN ('index', 'trigger') AND sql IS NOT NULL ORDER BY rowid"""
+        ).fetchall()
+        highest_id = connection.execute(
+            """SELECT MAX(
+                   COALESCE((SELECT MAX(id) FROM generations), 0),
+                   COALESCE((SELECT MAX(target_id) FROM audit_log
+                             WHERE target_type = 'generation' AND TYPEOF(target_id) = 'integer'), 0),
+                   0
+               )"""
+        ).fetchone()[0]
+        # Схема исходной таблицы даёт тот же порядок столбцов и сохраняет все ограничения.
+        definition = old_table["sql"].replace(old_name, "CREATE TABLE generations_v2", 1)
+        definition = definition.replace(old_key, "id INTEGER PRIMARY KEY AUTOINCREMENT,", 1)
+        connection.execute(definition)
+        connection.execute("INSERT INTO generations_v2 SELECT * FROM generations")
+        connection.execute("DROP TABLE generations")
+        connection.execute("PRAGMA legacy_alter_table = ON")
+        try:
+            connection.execute("ALTER TABLE generations_v2 RENAME TO generations")
+        finally:
+            connection.execute("PRAGMA legacy_alter_table = OFF")
+        for entry in indexes_and_triggers:
+            connection.execute(entry["sql"])
+        # В старой базе мог остаться только журнал удалённых текстов. В этом случае
+        # INSERT при копировании не создаст запись в sqlite_sequence.
+        updated = connection.execute("UPDATE sqlite_sequence SET seq = ? WHERE name = 'generations'", (highest_id,))
+        if not updated.rowcount:
+            connection.execute("INSERT INTO sqlite_sequence (name, seq) VALUES ('generations', ?)", (highest_id,))
+        connection.execute("PRAGMA user_version = 2")
+
+    @staticmethod
+    def _enable_wal(connection):
+        # При одновременном запуске второй процесс может ещё заканчивать настройку базы.
+        deadline = monotonic() + 5
+        while True:
+            try:
+                connection.execute("PRAGMA journal_mode = WAL").fetchone()
+                return
+            except sqlite3.OperationalError as error:
+                busy = (error.sqlite_errorcode & 0xFF) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+                if not busy or monotonic() >= deadline:
+                    raise
+                sleep(0.05)
 
     def _seed_demo(self):
         """Добавляет проверочные учётные записи при первом запуске пустой базы."""

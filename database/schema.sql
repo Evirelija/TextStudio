@@ -92,7 +92,8 @@ CREATE TABLE IF NOT EXISTS model_profiles (
 );
 
 CREATE TABLE IF NOT EXISTS generations (
-    id INTEGER PRIMARY KEY,
+    -- Удалённый идентификатор остаётся зарезервированным для старых ссылок и форм.
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     owner_id INTEGER NOT NULL REFERENCES users(id),
     project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
     template_id INTEGER REFERENCES templates(id) ON DELETE SET NULL,
@@ -211,4 +212,4 @@ CREATE INDEX IF NOT EXISTS feedback_user ON feedback(user_id);
 CREATE INDEX IF NOT EXISTS audit_recent ON audit_log(created_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS evaluations_user_recent ON evaluations(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS evaluations_dataset ON evaluations(dataset_id);
-PRAGMA user_version = 1;
+PRAGMA user_version = 2;
