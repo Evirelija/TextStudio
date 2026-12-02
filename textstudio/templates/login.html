@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from '_ui.html' import icon, csrf_field %}
+{% from '_ui.html' import icon, csrf_field, password_field %}
 {% block title %}Вход · TextStudio{% endblock %}
 {% block content %}
 <div class="login-layout">
@@ -16,7 +16,7 @@
                 {{ csrf_field(csrf_token) }}
                 {% if next|default('') %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
                 <label class="field">Логин<input id="login-username" name="username" value="{{ (form|default({})).get('username', '') }}" autocomplete="username" autofocus required maxlength="40" placeholder="Логин пользователя"></label>
-                <label class="field">Пароль<input id="login-password" type="password" name="password" autocomplete="current-password" required maxlength="256" placeholder="Ваш пароль"></label>
+                {{ password_field('Пароль', 'login-password', 'password', 'current-password', 256, placeholder='Ваш пароль') }}
                 <button type="submit" class="button primary">{{ icon('arrow-right') }} Войти</button>
             </form>
             {% if demo_enabled|default(false) %}

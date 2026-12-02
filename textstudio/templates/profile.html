@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from '_ui.html' import icon, csrf_field, page_head, role_name, date_label %}
+{% from '_ui.html' import icon, csrf_field, page_head, role_name, date_label, password_field %}
 {% block title %}Личный кабинет · TextStudio{% endblock %}
 {% block topbar %}Личный кабинет{% endblock %}
 {% block content %}
@@ -24,8 +24,8 @@
             <div class="form-content">
                 <form class="stack-form" action="/profile/password" method="post">
                     {{ csrf_field(csrf_token) }}
-                    <label class="field">Текущий пароль<input name="current_password" type="password" maxlength="128" autocomplete="current-password" required></label>
-                    <label class="field">Новый пароль<input name="new_password" type="password" minlength="10" maxlength="128" autocomplete="new-password" required><span class="field-help">Минимум 10 символов.</span></label>
+                    {{ password_field('Текущий пароль', 'profile-current-password', 'current_password', 'current-password', 128) }}
+                    {{ password_field('Новый пароль', 'profile-new-password', 'new_password', 'new-password', 128, minimum=10, help_text='Минимум 10 символов.') }}
                     <div class="row-actions"><button class="button secondary" type="submit">Сменить пароль</button></div>
                 </form>
             </div>

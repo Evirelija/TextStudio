@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from '_ui.html' import icon, csrf_field, page_head, role_name, date_label, status, empty %}
+{% from '_ui.html' import icon, csrf_field, page_head, role_name, date_label, status, empty, password_field %}
 {% block title %}Администрирование · TextStudio{% endblock %}
 {% block topbar %}Администрирование{% endblock %}
 {% macro user_fields(item=none) %}
@@ -12,7 +12,7 @@
 </div>
 <label class="field">Роль<select name="role">{% for role in ['client', 'manager', 'admin'] %}<option value="{{ role }}"{% if item and item.role == role %} selected{% endif %}>{{ role_name(role) }}</option>{% endfor %}</select></label>
 {% if not item %}
-<label class="field">Пароль<input name="password" type="password" minlength="10" maxlength="128" autocomplete="new-password" required><span class="field-help">Минимум 10 символов.</span></label>
+{{ password_field('Пароль', 'admin-new-password', 'password', 'new-password', 128, minimum=10, help_text='Минимум 10 символов.') }}
 {% else %}
 <label class="check-field"><input type="checkbox" name="active" value="1"{% if item.active %} checked{% endif %}> Учётная запись активна</label>
 {% endif %}

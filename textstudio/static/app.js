@@ -29,6 +29,32 @@ for (const input of document.querySelectorAll("[data-length-counter], [data-rang
     input.addEventListener("input", () => updateIndicator(input));
 }
 
+function setPasswordVisibility(input, button, visible) {
+    const start = input.selectionStart;
+    const end = input.selectionEnd;
+    const direction = input.selectionDirection;
+    input.type = visible ? "text" : "password";
+    if (start !== null && end !== null) input.setSelectionRange(start, end, direction);
+
+    const action = visible ? "Скрыть пароль" : "Показать пароль";
+    button.setAttribute("aria-label", action);
+    button.title = action;
+    button.querySelector("[data-password-icon-hidden]").hidden = visible;
+    button.querySelector("[data-password-icon-visible]").hidden = !visible;
+}
+
+// Меняем только представление поля в браузере. Его значение и имя сохраняются.
+for (const button of document.querySelectorAll("[data-password-toggle]")) {
+    const input = byId(button.getAttribute("aria-controls"));
+    if (!(input instanceof HTMLInputElement)) continue;
+
+    button.addEventListener("click", () => setPasswordVisibility(input, button, input.type === "password"));
+    window.addEventListener("pageshow", (event) => {
+        if (event.persisted && input.type === "text") setPasswordVisibility(input, button, false);
+    });
+    button.hidden = false;
+}
+
 const menuButton = document.querySelector(".mobile-menu");
 const shell = byId("app-shell");
 

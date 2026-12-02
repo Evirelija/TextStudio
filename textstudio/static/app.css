@@ -542,6 +542,25 @@ td time, td .badge { white-space: nowrap; }
 .field input:hover, .field select:hover, .field textarea:hover { border-color: var(--focus); }
 .field select { cursor: pointer; }
 .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--focus); background: var(--surface); outline-offset: 1px; }
+.password-control { position: relative; display: block; min-width: 0; }
+.field .password-control input { padding-inline-end: 46px; }
+/* В Edge за показ пароля в этих полях отвечает общая кнопка TextStudio. */
+.password-control input::-ms-reveal { display: none; }
+.password-toggle {
+    position: absolute;
+    inset-block: 3px;
+    inset-inline-end: 3px;
+    inline-size: 36px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    color: var(--muted);
+    background: transparent;
+}
+.password-toggle:hover { color: var(--accent-strong); background: var(--accent-soft); }
+.password-toggle:focus-visible { outline-offset: 0; }
 .field textarea { min-height: 65px; line-height: 1.6; }
 .field input[type="range"] { width: 100%; margin: 4px 0; accent-color: #7b63f1; cursor: pointer; }
 .field output {

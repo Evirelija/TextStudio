@@ -52,6 +52,9 @@
 .icon-copy::after { content: ""; inset: 4px 1px 1px 4px; border: 1.5px solid currentColor; border-radius: 2px; }
 .icon-search::before { content: ""; inset: 1px 5px 5px 1px; border: 1.5px solid currentColor; border-radius: 50%; }
 .icon-search::after { content: ""; inset: 11px 1px auto auto; width: 6px; height: 1.5px; border-radius: 1px; background: currentColor; transform: rotate(45deg); }
+.icon-eye::before, .icon-eye-off::before { content: ""; inset: 3px 0; border: 1.5px solid currentColor; border-radius: 50% / 65%; }
+.icon-eye::after { content: ""; inset: 5px; border: 1.5px solid currentColor; border-radius: 50%; }
+.icon-eye-off::after { content: ""; inset: 7px 0 auto; height: 1.5px; border-radius: 1px; background: currentColor; transform: rotate(45deg); }
 .icon-check::before { content: ""; inset: 3px 1px 5px 2px; border-bottom: 1.5px solid currentColor; border-left: 1.5px solid currentColor; transform: rotate(-45deg); }
 .icon-edit::before { content: ""; inset: 5px 1px auto 3px; height: 5px; border: 1.5px solid currentColor; border-radius: 1px; transform: rotate(-45deg); }
 .icon-edit::after { content: ""; inset: 12px auto auto 2px; width: 3px; height: 3px; background: currentColor; clip-path: polygon(20% 0, 100% 80%, 0 100%); }

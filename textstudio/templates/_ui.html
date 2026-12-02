@@ -6,6 +6,20 @@
 <input type="hidden" name="csrf_token" value="{{ token|default('') }}">
 {%- endmacro %}
 
+{% macro password_field(label, input_id, name, autocomplete, maximum, minimum=none, placeholder=none, help_text=none) -%}
+<div class="field">
+    <label for="{{ input_id }}">{{ label }}</label>
+    <div class="password-control">
+        <input id="{{ input_id }}" type="password" name="{{ name }}" autocomplete="{{ autocomplete }}" required maxlength="{{ maximum }}"{% if minimum is not none %} minlength="{{ minimum }}"{% endif %}{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}{% if help_text %} aria-describedby="{{ input_id }}-help"{% endif %}>
+        <button class="password-toggle" type="button" data-password-toggle aria-controls="{{ input_id }}" aria-label="Показать пароль" title="Показать пароль" hidden>
+            <span data-password-icon-hidden aria-hidden="true">{{ icon('eye') }}</span>
+            <span data-password-icon-visible aria-hidden="true" hidden>{{ icon('eye-off') }}</span>
+        </button>
+    </div>
+    {% if help_text %}<span class="field-help" id="{{ input_id }}-help">{{ help_text }}</span>{% endif %}
+</div>
+{%- endmacro %}
+
 {% macro page_head(title, description='', eyebrow='', actions=false) -%}
 <div class="page-head">
     <div>
