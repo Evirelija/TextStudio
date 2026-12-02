@@ -10,6 +10,8 @@ import sqlite3
 import unicodedata
 
 from .db import MAX_PASSWORD_LENGTH, make_password_hash, verify_password
+from .ml.corpus import validate_corpus_capacity
+from .ml.options import ModelError
 
 
 GENRES = frozenset({"general", "business", "education", "technology", "marketing"})
@@ -588,6 +590,16 @@ class Store:
                 raise ValidationError(f"В одном корпусе может быть до {MAX_DOCUMENTS} документов.")
             if total[1] + len(content) > MAX_DATASET_LENGTH:
                 raise ValidationError(f"Корпус не может превышать {MAX_DATASET_LENGTH:,} символов.".replace(",", " "))
+            # BEGIN IMMEDIATE защищает общую проверку и запись от параллельных импортов.
+            previous = connection.execute(
+                "SELECT content FROM dataset_documents WHERE dataset_id = ? ORDER BY id", (dataset["id"],),
+            )
+            candidate_texts = [row["content"] for row in previous]
+            candidate_texts.append(content)
+            try:
+                validate_corpus_capacity(candidate_texts)
+            except ModelError as error:
+                raise ValidationError(str(error)) from error
             added = connection.execute(
                 "INSERT INTO dataset_documents (dataset_id, filename, content, character_count) VALUES (?, ?, ?, ?)",
                 (dataset["id"], filename, content, len(content)),

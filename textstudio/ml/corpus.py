@@ -65,9 +65,14 @@ def validate_document(text):
     return text
 
 
+def _training_sentences(text):
+    for sentence in split_sentences(text):
+        yield training_sentence(sentence)
+
+
 def document_statistics(text):
     validated = validate_document(text)
-    sentences = [training_sentence(sentence) for sentence in split_sentences(validated)]
+    sentences = list(_training_sentences(validated))
     usable = [sentence for sentence in sentences if sentence]
     word_count = sum(len(only_words(sentence)) for sentence in usable)
     if word_count < MIN_DOCUMENT_WORDS:
@@ -78,6 +83,40 @@ def document_statistics(text):
         "words": word_count,
         "discarded_sentences": len(sentences) - len(usable),
     }
+
+
+def _sentence_keys(text):
+    # Различия в пунктуации не создают отдельные обучающие предложения.
+    return (only_words(sentence) for sentence in _training_sentences(text) if sentence)
+
+
+@lru_cache(maxsize=len(DOMAINS))
+def _builtin_sentence_keys(domain):
+    return frozenset(_sentence_keys(read_builtin(domain)))
+
+
+def _capacity_error(domain=None):
+    genre = f" «{DOMAINS[domain]}»" if domain is not None else ""
+    return ModelError(
+        f"Вместе со встроенным корпусом{genre} допускается не более {MAX_SENTENCES} "
+        "уникальных предложений. Сократите файл или удалите часть загруженных документов."
+    )
+
+
+def validate_corpus_capacity(documents):
+    """Проверяет объём пользовательского корпуса для каждого доступного жанра."""
+    imported = set()
+    for document in documents:
+        for key in _sentence_keys(document):
+            imported.add(key)
+            if len(imported) > MAX_SENTENCES:
+                raise _capacity_error()
+    # Пользователь выбирает жанр при генерации, после сохранения корпуса.
+    # Встроенные предложения, уже встретившиеся в файлах, считаем один раз.
+    for domain in DOMAINS:
+        builtin_only = _builtin_sentence_keys(domain) - imported
+        if len(imported) + len(builtin_only) > MAX_SENTENCES:
+            raise _capacity_error(domain)
 
 
 def _fingerprint(domain, sentences):
@@ -102,8 +141,7 @@ def build_corpus(domain, documents=()):
 
     def append_text(text):
         nonlocal duplicates, discarded
-        for part in split_sentences(text):
-            sentence = training_sentence(part)
+        for sentence in _training_sentences(text):
             if not sentence:
                 discarded += 1
                 continue
@@ -114,7 +152,7 @@ def build_corpus(domain, documents=()):
                 duplicates += 1
                 continue
             if len(sentence_list) >= MAX_SENTENCES:
-                raise ModelError(f"В одном корпусе допускается до {MAX_SENTENCES} предложений.")
+                raise _capacity_error(domain)
             seen.add(key)
             sentence_list.append(sentence)
 
