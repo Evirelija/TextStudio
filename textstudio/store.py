@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from contextlib import contextmanager
+from hashlib import sha256
 import json
 import math
 import re
@@ -163,6 +164,12 @@ def _metric_json(value):
 
 def _rows(cursor):
     return [dict(row) for row in cursor]
+
+
+def _tag_state(labels):
+    # Метки редактируются отдельно от истории текста. Снимок не зависит от их порядка.
+    serialized = json.dumps(sorted(labels), ensure_ascii=False)
+    return sha256(serialized.encode("utf-8")).hexdigest()
 
 
 def _search_key(text):
@@ -777,6 +784,7 @@ class Store:
             "Содержимое текста",
         )
         self._decorate_generations(connection, [generation])
+        generation["tag_state"] = _tag_state(generation["tags"])
         generation["revisions"] = _rows(connection.execute(
             """SELECT r.*, u.display_name AS editor_name FROM generation_revisions r
                JOIN users u ON u.id = r.editor_id WHERE generation_id = ? ORDER BY version DESC""",
@@ -939,6 +947,14 @@ class Store:
                 current = self._next_version(connection, generation_id) - 1
                 if version != current:
                     raise Conflict("Открыта устаревшая версия текста. Обновите страницу и повторите изменение.")
+            if "tag_state" in values:
+                labels = connection.execute(
+                    """SELECT t.label FROM generation_tags gt JOIN tags t ON t.id = gt.tag_id
+                       WHERE gt.generation_id = ?""",
+                    (generation_id,),
+                )
+                if values["tag_state"] != _tag_state(row["label"] for row in labels):
+                    raise Conflict("Метки уже изменены в другой вкладке. Откройте актуальную версию текста.")
             # Метрики старого текста неприменимы после редактирования содержимого.
             if content != previous["content"] or "metrics" in values:
                 quality = self._quality_fields(values, content)

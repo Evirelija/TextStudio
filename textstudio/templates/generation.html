@@ -34,6 +34,7 @@
                         <label class="field">Заметки<textarea name="notes" maxlength="1000" rows="3" placeholder="Заметка для себя">{{ values.get('notes', generation.notes|default('', true)) }}</textarea></label>
                         <label class="field">Метки<input name="tags" maxlength="150" value="{{ values.get('tags', generation.tags|default([])|join(', ')) }}" placeholder="Через запятую"><span class="field-help">Например: черновик, русская версия</span></label>
                     </div>
+                    <input type="hidden" name="tag_state" value="{{ values.get('tag_state', generation.tag_state) }}">
                     <div class="row-actions"><button class="button primary" type="submit">{{ icon('check') }} Сохранить</button></div>
                 </form>
             </div>

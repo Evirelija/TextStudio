@@ -123,6 +123,20 @@ class TextStudioTest(unittest.TestCase):
         self.assertEqual(restored["content"], original["content"])
         self.assertEqual([row["version"] for row in restored["revisions"]], [3, 2, 1])
 
+    def test_tag_changes_conflict_with_an_old_editor_snapshot(self):
+        browser, account = self.browser_for("client")
+        path, generation_id = self.generate(browser, "Проверка актуальности меток")
+        original = self.store.get_generation(account, generation_id)
+        state = original["tag_state"]
+        self.assertIn(f'name="tag_state" value="{state}"', browser.get(path).get_data(as_text=True))
+        self.post(browser, path, version="1", tag_state=state, tags="новая метка")
+        self.post(browser, path, expected=409, version="1", tag_state=state,
+                  tags="", content="Правка из старой вкладки.")
+        current = self.store.get_generation(account, generation_id)
+        self.assertEqual(current["tags"], ["новая метка"])
+        self.assertEqual(current["version"], 1)
+        self.assertEqual(current["content"], original["content"])
+
     def test_manager_can_withdraw_shared_template(self):
         manager, owner = self.browser_for("manager")
         client, _ = self.browser_for("client")
