@@ -69,6 +69,15 @@ class TextStudioTest(unittest.TestCase):
         self.post(client, "/settings", expected=400, csrf_token=self.csrf(admin), theme="dark")
         self.assertEqual(self.store.get_settings(account)["theme"], "light")
 
+    def test_corpus_sources_are_available_to_users(self):
+        browser, _ = self.browser_for("client")
+        self.assertIn('href="/corpora/sources"', browser.get("/help").get_data(as_text=True))
+        with browser.get("/corpora/sources") as response:
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("TextStudio-corpus-sources.md", response.headers["Content-Disposition"])
+            self.assertIn("CC BY-SA 4.0", response.get_data(as_text=True))
+            self.assertIn("https://ru.wikipedia.org/w/index.php?oldid=", response.get_data(as_text=True))
+
     def test_admin_audit_displays_target(self):
         browser, _ = self.browser_for("admin")
         self.post(browser, "/admin", username="audit_target", display_name="Проверка журнала",
