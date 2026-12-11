@@ -13,7 +13,7 @@ from .text import only_words, split_sentences, training_sentence
 MAX_DOCUMENTS = 30
 MAX_DOCUMENT_CHARS = 250_000
 MAX_CORPUS_CHARS = 1_000_000
-# Добавленные 946 предложений не уменьшают прежний лимит пользовательского текста.
+# Лимит учитывает 1 000 встроенных предложений и до 3 446 новых предложений пользователя.
 MAX_SENTENCES = 4_446
 MIN_CORPUS_SENTENCES = 15
 MIN_DOCUMENT_WORDS = 8

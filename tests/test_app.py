@@ -2,12 +2,14 @@
 
 from io import BytesIO
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 import unittest
 from xml.etree import ElementTree as XML
 from zipfile import ZipFile
 
 from textstudio.db import DEMO_ACCOUNTS
+from textstudio.ml.options import DOMAINS
 from textstudio.store import ValidationError
 from textstudio.web import create_app
 
@@ -80,6 +82,18 @@ class TextStudioTest(unittest.TestCase):
             self.assertIn("CC BY-SA 2.5", sources)
             self.assertIn("https://developer.mozilla.org/ru/docs/", sources)
             self.assertNotIn("wikipedia.org", sources)
+        sections = sources.split("\n## ")[1:]
+        filenames = [section.splitlines()[0].rsplit(" · ", 1)[-1] for section in sections]
+        self.assertCountEqual(filenames, [f"{domain}.txt" for domain in DOMAINS])
+        for filename, section in zip(filenames, sections):
+            with self.subTest(corpus=filename):
+                next_sentence = 1
+                for start, end in re.findall(r"^\| (\d+)(?:–(\d+))? \|", section, re.MULTILINE):
+                    first, last = int(start), int(end or start)
+                    self.assertEqual(first, next_sentence)
+                    self.assertLessEqual(first, last)
+                    next_sentence = last + 1
+                self.assertEqual(next_sentence, 1_001)
 
     def test_admin_audit_displays_target(self):
         browser, _ = self.browser_for("admin")
