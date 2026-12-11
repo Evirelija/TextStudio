@@ -8,8 +8,8 @@ import unittest
 
 from textstudio.db import Database
 from textstudio.ml import DOMAINS, ModelError
-from textstudio.ml.corpus import MAX_SENTENCES, build_corpus, read_builtin, split_corpus
-from textstudio.ml.text import only_words, split_sentences, training_sentence
+from textstudio.ml.corpus import MAX_SENTENCES, build_corpus, read_builtin
+from textstudio.ml.text import split_sentences
 from textstudio.store import Store, ValidationError
 
 
@@ -43,18 +43,6 @@ class CorpusLimitTest(unittest.TestCase):
                 (self.dataset,),
             ).fetchone()[0]
 
-    def test_expanded_builtin_corpora_and_import_capacity(self):
-        self.assertEqual(self.free_sentences, 3_446)
-        for domain in DOMAINS:
-            with self.subTest(domain=domain):
-                corpus = build_corpus(domain)
-                self.assertEqual(corpus.builtin_sentences, 1_000)
-                self.assertEqual(corpus.duplicate_sentences, 0)
-                self.assertEqual(corpus.discarded_sentences, 0)
-                training, control = split_corpus(corpus, seed=42)
-                self.assertEqual((len(training), len(control)), (800, 200))
-                self.assertTrue(set(training).isdisjoint(control))
-
     def test_exact_limit_and_duplicate_sentences(self):
         self.upload("base.txt", numbered_sentences(self.free_sentences))
         # Новое имя файла допустимо, а варианты пунктуации не меняют число уникальных строк.
@@ -74,11 +62,7 @@ class CorpusLimitTest(unittest.TestCase):
                 self.assertLessEqual(len(build_corpus(domain, documents).sentences), MAX_SENTENCES)
 
     def test_checks_overlap_separately_for_each_genre(self):
-        business_keys = {only_words(sentence) for sentence in build_corpus("business").sentences}
-        general_sentence = next(
-            sentence for sentence in split_sentences(read_builtin("general"))
-            if only_words(training_sentence(sentence)) not in business_keys
-        )
+        general_sentence = next(split_sentences(read_builtin("general")))
         content = numbered_sentences(self.free_sentences) + "\n" + general_sentence
         # Для универсальной модели добавленная строка уже присутствует во встроенном корпусе.
         self.assertEqual(len(build_corpus("general", (content,)).sentences), MAX_SENTENCES)

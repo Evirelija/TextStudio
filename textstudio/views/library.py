@@ -8,7 +8,6 @@ from flask import Blueprint, flash, g, redirect, render_template, request, send_
 
 from ..config import MAX_UPLOAD_BYTES
 from ..ml import DOMAINS, ModelError, document_statistics
-from ..ml.corpus import DATA_PATH
 from ..store import AppError, ValidationError
 from .common import checkbox, engine, form_redirect, form_values, integer, optional_id, signed_in, store
 from .workspace import MODEL_NAME
@@ -87,12 +86,6 @@ def corpora():
 @signed_in
 def update_dataset(dataset_id):
     return form_redirect(lambda: store().save_dataset(g.user, form_values(), dataset_id), 'Корпус обновлён.', dataset_url(dataset_id))
-
-
-@pages.get('/corpora/sources')
-@signed_in
-def corpus_sources():
-    return send_file(DATA_PATH / 'SOURCES.md', as_attachment=True, download_name='TextStudio-corpus-sources.md')
 
 
 @pages.post('/corpora/<int:dataset_id>/delete')
