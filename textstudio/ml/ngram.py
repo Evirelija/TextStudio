@@ -10,7 +10,6 @@ from .text import BEGIN, END, UNKNOWN, is_word, only_words, stem, topic_words
 UNIGRAM_SMOOTHING = 0.2
 CONTEXT_PRIOR = 4.0
 CONTEXT_SMOOTHING = 1.4
-UNIGRAM_PROPOSALS = 12
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,9 +58,6 @@ class NGramModel:
         self.vocabulary = frozenset(self._unigrams) | {UNKNOWN}
         self._unigram_denominator = self._unigrams.total() + (
             UNIGRAM_SMOOTHING * len(self.vocabulary)
-        )
-        self._common_tokens = tuple(
-            token for token, _ in self._unigrams.most_common(UNIGRAM_PROPOSALS)
         )
 
     def _add_sentence(self, sentence, tables):
@@ -132,23 +128,18 @@ class NGramModel:
             chance = weight * counts.frequency(token) + (1 - weight) * chance
         return chance
 
-    def next_tokens(self, history):
-        # На этапе генерации кандидаты берутся из знакомых продолжений
-        # и небольшой группы частых слов. Для оценки perplexity используется
-        # полное нормированное распределение, а не это сокращённое множество.
+    def next_tokens(self, history, order):
+        # Предлагаем только наблюдавшиеся переходы. Длинный контекст может
+        # ограничить выбор, а веса остаются весами выбранного порядка модели.
         entries = self._history_entries(history, self.order)
-        tokens = set(self._common_tokens)
-        local = set()
-        for counts in entries:
-            tokens.update(counts.tokens)
-        if entries:
-            local = set(entries[-1].tokens)
-        tokens.discard(UNKNOWN)
-        values = [
-            (token, self._interpolated_probability(token, entries), token in local)
-            for token in tokens
+        depths = {}
+        for depth, counts in enumerate(entries, start=1):
+            depths.update(dict.fromkeys(counts.tokens, depth))
+        weighted_entries = entries[:order - 1]
+        return [
+            (token, self._interpolated_probability(token, weighted_entries), depth)
+            for token, depth in depths.items()
         ]
-        return sorted(values, key=lambda option: (-option[1], option[0]))
 
     def opening_options(self, topics, word_limit):
         if not topics:

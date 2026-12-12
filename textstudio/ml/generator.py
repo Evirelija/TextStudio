@@ -22,7 +22,34 @@ CANDIDATE_COUNT = 16
 MAX_WORDS_PER_SENTENCE = 28
 MAX_OUTPUT_SENTENCES = 26
 SENTENCES_PER_PARAGRAPH = 3
-MEDIAL_PUNCTUATION = frozenset({",", ":", ";", "-", "—", "–"})
+TOPICAL_SENTENCE_LIMIT = 64
+MIN_TOPICAL_SENTENCES = 4
+
+
+def topical_sentences(model, corpus, requested):
+    """Ограничивает генерацию подходящими предложениями из полного корпуса."""
+    topics = requested & model.topic_frequency.keys()
+    if not topics:
+        return ()
+    weights = {topic: model.topic_weight(topic) for topic in topics}
+    related = []
+    for index, anchor in enumerate(model.anchors):
+        hits = topics & anchor.vocabulary
+        if hits:
+            weight = sum(weights[topic] for topic in sorted(hits))
+            related.append((index, weight, len(hits)))
+    imported = [item for item in related if item[0] >= corpus.builtin_sentences]
+    # Если пользовательский материал достаточно близок к запросу, не даём
+    # гораздо большему встроенному корпусу вытеснить подходящие примеры.
+    minimum_overlap = min(2, len(topics))
+    if len(imported) >= MIN_TOPICAL_SENTENCES and sum(
+        hits >= minimum_overlap for _, _, hits in imported
+    ) >= 2:
+        related = imported
+    if len(related) < MIN_TOPICAL_SENTENCES:
+        return ()
+    ranked = sorted(related, key=lambda item: (-item[1], item[0]))[:TOPICAL_SENTENCE_LIMIT]
+    return tuple(corpus.sentences[index] for index, _, _ in ranked)
 
 
 def _stack_for(tokens):
@@ -41,7 +68,7 @@ def _following_allowed(token, tokens, pending, word_counts, size, low, high):
         previous in CLOSERS and len(tokens) > 1 and tokens[-2] in TERMINATORS
     )
     if token == END:
-        return terminated and not pending
+        return size >= low and terminated and not pending
     if terminated:
         return bool(pending) and token == pending[-1]
     if token in CLOSERS:
@@ -60,26 +87,26 @@ def _following_allowed(token, tokens, pending, word_counts, size, low, high):
 def _sample_token(model, history, tokens, pending, word_counts, bounds, options, rng):
     size = word_counts.total()
     lower, upper = bounds
+    transitions = model.next_tokens(history, options.order)
+    if not transitions:
+        return None
+    max_depth = max(depth for _, _, depth in transitions)
     pool = []
-    for token, probability, from_recent_context in model.next_tokens(history):
-        if not _following_allowed(token, tokens, pending, word_counts, size, lower, upper):
+    for token, probability, depth in transitions:
+        if depth != max_depth or not _following_allowed(token, tokens, pending, word_counts, size, lower, upper):
             continue
-        # Глобальная частота допускает продолжение при разреженном контексте,
-        # но знакомые переходы получают преимущество над внезапным переключением.
-        if not from_recent_context:
-            probability *= 0.06
         if is_word(token):
             probability *= 0.55 ** word_counts[token]
-        pool.append((token, probability, from_recent_context))
-
+        pool.append((token, probability))
+    if not pool:
+        return None
+    # Если длинное продолжение не помещается в лимит, отклоняем весь
+    # вариант, сохраняя засвидетельствованное окончание предложения.
     pool.sort(key=lambda item: (-item[1], item[0]))
     pool = pool[:options.top_k]
-    if not pool:
-        return None, False
     inverse_temperature = 1 / options.temperature
     weights = [item[1] ** inverse_temperature for item in pool]
-    token, _, from_recent_context = rng.choices(pool, weights=weights, k=1)[0]
-    return token, from_recent_context
+    return rng.choices(pool, weights=weights, k=1)[0][0]
 
 
 def _complete_candidate(model, opening, upper, options, rng):
@@ -87,21 +114,20 @@ def _complete_candidate(model, opening, upper, options, rng):
     size = len(only_words(opening))
     if size >= upper:
         return None
-    history = [BEGIN] * (options.order - 1)
+    history = [BEGIN] * (model.order - 1)
     history.extend(opening)
     tokens = list(opening)
     pending = _stack_for(tokens)
     word_counts = Counter(only_words(tokens))
-    natural_termination = True
     # Дополнительный лимит токенов защищает от цепочек пунктуации в корпусе.
     for _ in range(upper * 3):
-        token, from_recent_context = _sample_token(
+        token = _sample_token(
             model, history, tokens, pending, word_counts, (lower, upper), options, rng,
         )
-        if token is None or token == END:
+        if token == END:
+            return Candidate(tuple(tokens), finished=True)
+        if token is None:
             break
-        if token in TERMINATORS and not from_recent_context:
-            natural_termination = False
         tokens.append(token)
         history.append(token)
         if is_word(token):
@@ -110,15 +136,7 @@ def _complete_candidate(model, opening, upper, options, rng):
             pending.append(OPENERS[token])
         elif token in CLOSERS:
             pending.pop()
-    if word_counts.total() < lower:
-        return None
-    while tokens and tokens[-1] in MEDIAL_PUNCTUATION:
-        tokens.pop()
-    tail = next((token for token in reversed(tokens) if token not in CLOSERS), BEGIN)
-    finished = natural_termination and tail in TERMINATORS and not pending
-    if tail not in TERMINATORS:
-        tokens.append(".")
-    return Candidate(tuple(tokens), finished=finished)
+    return None
 
 
 def _general_openings(model, upper):
@@ -152,8 +170,8 @@ def _candidate_opening(themed, general, trial, rng):
     return rng.choices(openings, weights=weights, k=1)[0][0]
 
 
-def _best_candidate(model, options, rng, upper, preferred, continuation, recent_bigrams, seen):
-    themed = model.opening_options(preferred | continuation, upper)
+def _best_candidate(model, options, rng, upper, topics, focus, continuation, recent_bigrams, seen):
+    themed = model.opening_options(topics, upper)
     general = _general_openings(model, upper)
     used_openings = {words[:2] for words in seen}
     fresh = tuple((prefix, score) for prefix, score in general if only_words(prefix) not in used_openings)
@@ -169,8 +187,10 @@ def _best_candidate(model, options, rng, upper, preferred, continuation, recent_
         words = only_words(candidate.tokens)
         if words in seen or words in generated:
             continue
+        if topics and not (topic_words(candidate.tokens) & topics):
+            continue
         generated.add(words)
-        evaluation = rank_candidate(model, candidate, preferred, continuation, recent_bigrams)
+        evaluation = rank_candidate(model, candidate, focus, continuation, recent_bigrams)
         if evaluation.total > best_rating:
             best = candidate
             best_rating = evaluation.total
@@ -199,12 +219,10 @@ def generate_sentences(model, requested, options, seed):
         budget = min(MAX_WORDS_PER_SENTENCE, options.max_words - word_count)
         if budget < 5:
             break
-        focus = preferred - covered
-        if not focus and len(selected) % SENTENCES_PER_PARAGRAPH == 0:
-            focus = preferred
+        focus = preferred - covered or preferred
         continuation = _continuity_topics(model, selected, preferred)
         candidate = _best_candidate(
-            model, options, rng, budget, focus, continuation, recent_bigrams, seen,
+            model, options, rng, budget, preferred, focus, continuation, recent_bigrams, seen,
         )
         if candidate is None:
             break

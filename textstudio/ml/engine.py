@@ -5,7 +5,7 @@ from secrets import randbelow
 from threading import Lock
 
 from .corpus import build_corpus
-from .generator import generate_sentences, render_paragraphs
+from .generator import generate_sentences, render_paragraphs, topical_sentences
 from .ngram import NGramModel
 from .options import MAX_SEED, GenerationOptions, ModelError, bounded_integer, normalize_prompt
 from .quality import evaluate_corpus, quality_report
@@ -60,7 +60,15 @@ class Engine:
         corpus = build_corpus(domain, documents)
         model = self._model(corpus, options.order)
         requested = topic_words(words_and_punctuation(normalized))
-        candidates = generate_sentences(model, requested, options, actual_seed)
+        related = topical_sentences(model, corpus, requested)
+        # На тематической выборке проверяем длинные переходы по корпусу,
+        # сохраняя выбранный пользователем порядок для расчёта вероятностей.
+        active_model = NGramModel(related, 5) if related else model
+        candidates = generate_sentences(active_model, requested, options, actual_seed)
+        if not candidates and related:
+            candidates = generate_sentences(model, requested, options, actual_seed)
+        if not candidates:
+            candidates = generate_sentences(model, set(), options, actual_seed)
         if not candidates:
             raise ModelError("Не удалось построить предложение. Попробуйте повысить лимит слов.")
         metrics = quality_report(model, candidates, requested)

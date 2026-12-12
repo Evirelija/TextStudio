@@ -27,7 +27,7 @@
             {% else %}{{ empty('Корпусов пока нет', 'Создайте корпус, затем добавьте в него файлы.', 'books') }}{% endif %}
         </section>
         {% if current %}
-        <section class="card">
+        <section class="card corpus-details">
             <header class="card-head"><div><h2>{{ current.name }}</h2>{% if current.description %}<p>{{ current.description }}</p>{% endif %}</div><button class="button secondary compact" type="button" data-dialog-open="corpus-edit">{{ icon('edit') }} Изменить</button></header>
             {% if current.documents %}
             <div class="table-scroll">

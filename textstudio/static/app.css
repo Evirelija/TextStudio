@@ -356,6 +356,10 @@ main:focus { outline: none; }
 }
 .card-head p { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
 .card-head a { flex-shrink: 0; }
+.corpus-details .card-head .button {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
 .card-footer { padding: 14px 21px 17px; border-top: 1px solid var(--line); }
 .metrics-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; margin-bottom: 21px; }
 .metric-card { padding: 16px 17px 19px; }
@@ -492,6 +496,8 @@ progress::-moz-progress-bar { border-radius: 99px; background: #8267ef; }
 .badge-neutral { background: var(--surface-subtle); color: var(--secondary); border: 1px solid var(--line); }
 .favorite-mark { color: #b16b14; }
 .table-scroll { overflow-x: auto; border-radius: 0 0 var(--radius) var(--radius); }
+/* Скрытый заголовок столбца должен позиционироваться внутри прокручиваемой таблицы. */
+.corpus-details .table-scroll { position: relative; }
 table { width: 100%; border-collapse: collapse; text-align: start; font-size: 13px; }
 th, td { padding: 10px 12px; border-top: 1px solid var(--line); text-align: start; vertical-align: middle; }
 th:first-child, td:first-child { padding-left: 21px; }
