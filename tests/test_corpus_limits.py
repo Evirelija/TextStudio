@@ -44,7 +44,7 @@ class CorpusLimitTest(unittest.TestCase):
             ).fetchone()[0]
 
     def test_expanded_builtin_corpora_and_import_capacity(self):
-        self.assertEqual(self.free_sentences, 3_446)
+        self.assertEqual(self.free_sentences, 2_500)
         for domain in DOMAINS:
             with self.subTest(domain=domain):
                 corpus = build_corpus(domain)
@@ -71,7 +71,7 @@ class CorpusLimitTest(unittest.TestCase):
         documents = self.store.dataset_texts(self.account, self.dataset)
         for domain in DOMAINS:
             with self.subTest(domain=domain):
-                self.assertLessEqual(len(build_corpus(domain, documents).sentences), MAX_SENTENCES)
+                self.assertEqual(len(build_corpus(domain, documents).sentences), MAX_SENTENCES)
 
     def test_checks_overlap_separately_for_each_genre(self):
         business_keys = {only_words(sentence) for sentence in build_corpus("business").sentences}
