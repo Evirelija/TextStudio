@@ -10,6 +10,19 @@ UNKNOWN = "<неизвестно>"
 TERMINATORS = frozenset({".", "!", "?", "…"})
 PROTECTED_DOT = "\ue000"
 
+
+# Точечные исправления подтверждённых артефактов извлечения из публикаций.
+# Применяем их только при обучении. Исходные материалы и ввод пользователя не меняются.
+TRAINING_REPAIRS = (
+    (re.compile(r"\bвозмо[^\S\r\n]+жность\b", re.IGNORECASE), "возможность"),
+    (re.compile(r"\bвслед[^\S\r\n]*[-‐‑][^\S\r\n]*ствие\b", re.IGNORECASE), "вследствие"),
+    (re.compile(r"\bтехнологи[^\S\r\n]*[-‐‑][^\S\r\n]*ческий\b", re.IGNORECASE), "технологический"),
+    (
+        re.compile(r"\bсоциально[^\S\r\n]*[-‐‑][^\S\r\n]*(экономическ[а-яё]+)\b", re.IGNORECASE),
+        r"социально-\1",
+    ),
+)
+
 # [^\W\d_] обозначает букву Юникода без цифр и знака подчёркивания.
 # Дефис между буквами входит в одно слово. Длинное тире остаётся токеном.
 TOKEN_PATTERN = re.compile(
@@ -100,6 +113,8 @@ def split_sentences(text):
 
 
 def training_sentence(text):
+    for pattern, replacement in TRAINING_REPAIRS:
+        text = pattern.sub(replacement, text)
     tokens = list(words_and_punctuation(text))
     while tokens and not is_word(tokens[0]) and tokens[0] not in RIGHT_ATTACH:
         tokens.pop(0)

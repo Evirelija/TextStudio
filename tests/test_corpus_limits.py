@@ -17,6 +17,26 @@ def numbered_sentences(count):
     return "\n".join(f"У образца {index} есть отдельный номер." for index in range(count))
 
 
+class CorpusTextCleanupTest(unittest.TestCase):
+    def test_training_repairs_only_confirmed_extraction_artifacts(self):
+        broken = (
+            "Технологи - ческий задел повышает возмо жность точной оценки "
+            "вслед - ствие социально - экономического развития."
+        )
+        clean = (
+            "Технологический задел повышает возможность точной оценки "
+            "вследствие социально-экономического развития."
+        )
+        self.assertEqual(training_sentence(broken), training_sentence(clean))
+
+        ordinary = "Проект - долгосрочный, команда смотрит в след машины."
+        self.assertEqual(
+            only_words(training_sentence(ordinary)),
+            ("проект", "долгосрочный", "команда", "смотрит", "в", "след", "машины"),
+        )
+        self.assertIn("-", training_sentence(ordinary))
+
+
 class CorpusLimitTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

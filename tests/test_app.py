@@ -55,6 +55,94 @@ class TextStudioTest(unittest.TestCase):
         self.assertRegex(reply.location, r"^/history/\d+$")
         return reply.location, int(reply.location.rsplit("/", 1)[1])
 
+    def test_service_documents_keep_facts_from_prompts(self):
+        browser, account = self.browser_for("client")
+        cases = (
+            (
+                "visit_memo",
+                "Подготовьте памятку перед выездом специалиста. Встреча в среду с 09:30 до 10:15. "
+                "Попросите обеспечить доступ к щиту. Для переноса предложите ответить на это сообщение.",
+                ("среда", "с 09:30 до 10:15", "Обеспечьте доступ к щиту", "ответьте на это сообщение"),
+            ),
+            (
+                "reschedule",
+                "Напишите уведомление о переносе визита мастера с четверга на субботу с 08:30 до 09:20. "
+                "Причина: мастер занят на другой заявке. Попросите подтвердить интервал по телефону.",
+                ("четверг", "суббота", "с 08:30 до 09:20", "мастер занят на другой заявке",
+                 "Подтвердите интервал по телефону"),
+            ),
+            (
+                "registration",
+                "Подготовьте письмо о регистрации заявки № Инв-502 на диагностику. "
+                "Попросите отправить серийный номер. Сообщите, что мастер ответит после проверки.",
+                ("Инв-502 на диагностику зарегистрирована", "Пришлите, пожалуйста, серийный номер",
+                 "Мастер ответит после проверки"),
+            ),
+        )
+        for kind, prompt, facts in cases:
+            with self.subTest(kind=kind):
+                reply = self.post(browser, "/generate", prompt=prompt, genre="business", seed="42")
+                document_id = int(reply.location.rsplit("/", 1)[1])
+                record = self.store.get_generation(account, document_id)
+                self.assertEqual(record["model_name"], "Сервисный шаблон TextStudio")
+                self.assertIsNone(record["score"])
+                self.assertEqual(record["metrics"]["service_document"]["kind"], kind)
+                self.assertEqual(record["version"], 1)
+                for fact in facts:
+                    self.assertIn(fact, record["content"])
+                self.assertEqual(browser.get(reply.location).status_code, 200)
+
+    def test_missing_service_facts_and_invalid_interval_leave_no_records(self):
+        browser, account = self.browser_for("client")
+        before = self.store.paginate_generations(account)["total"]
+        incomplete = self.post(
+            browser, "/generate", genre="business", expected=400,
+            prompt="Уведомление о переносе визита мастера на пятницу с 14:00 до 16:00. "
+                   "Попросите подтвердить новое время ответом на письмо.",
+        )
+        self.assertIn("Укажите причину переноса", incomplete.get_data(as_text=True))
+        invalid = self.post(
+            browser, "/generate", expected=400, document_kind="visit_memo",
+            visit_day="пятница", visit_start="16:00", visit_end="14:00",
+            access_instruction="Освободите проход", reply_instruction="Ответьте на письмо",
+        )
+        self.assertIn("должно быть позже", invalid.get_data(as_text=True))
+        self.assertEqual(self.store.paginate_generations(account)["total"], before)
+
+    def test_structured_variants_preserve_fields_and_can_be_repeated_after_edit(self):
+        browser, account = self.browser_for("client")
+        fields = dict(
+            title="Проверка реквизитов", document_kind="registration", request_number="КЛ-351/2",
+            materials="модель и фото панели", followup="Мастер уточнит время после ответа",
+            variants="3", seed="42",
+        )
+        reply = self.post(browser, "/generate", **fields)
+        first_id = int(reply.location.rsplit("/", 1)[1])
+        group = self.store.paginate_generations(account, query=fields["title"])["items"]
+        self.assertEqual(len(group), 3)
+        self.assertEqual(len({row["content"] for row in group}), 3)
+        self.assertTrue(all("КЛ-351/2 зарегистрирована" in row["content"] for row in group))
+        export = browser.get(reply.location + "/export/docx")
+        self.assertEqual(export.status_code, 200)
+        with ZipFile(BytesIO(export.data)) as contents:
+            self.assertIn("КЛ-351/2", contents.read("word/document.xml").decode("utf-8"))
+        self.post(browser, reply.location, title=fields["title"], content="Ручная правка.", version="1")
+        repeated = browser.get(f"/generate?source_id={first_id}")
+        self.assertEqual(repeated.status_code, 200)
+        self.assertIn('value="КЛ-351/2"', repeated.get_data(as_text=True))
+        manager, _ = self.browser_for("manager")
+        self.assertEqual(manager.get(f"/generate?source_id={first_id}").status_code, 404)
+
+    def test_detailed_free_request_with_no_corpus_examples_does_not_save_filler(self):
+        browser, account = self.browser_for("client")
+        before = self.store.paginate_generations(account)["total"]
+        page = self.post(
+            browser, "/generate", expected=400, document_kind="free", genre="business",
+            prompt="Составьте регламент квантохроматической юстировки метаинтерферометра Зетаоптик.",
+        )
+        self.assertIn("мало примеров по теме", page.get_data(as_text=True))
+        self.assertEqual(self.store.paginate_generations(account)["total"], before)
+
     def test_authentication_roles_and_csrf(self):
         guest = self.app.test_client()
         self.assertEqual(guest.get("/history").location, "/login")

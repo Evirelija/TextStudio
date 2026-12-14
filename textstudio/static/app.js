@@ -106,6 +106,35 @@ for (const button of document.querySelectorAll("[data-prompt]")) {
     });
 }
 
+const documentKind = byId("generator-document-kind");
+const documentFields = byId("generator-document-fields");
+const generatorPrompt = byId("generator-prompt");
+
+if (documentKind && documentFields && generatorPrompt) {
+    const serviceFields = documentFields.querySelectorAll("[data-service-document-field]");
+    const promptRequired = byId("generator-prompt-required");
+    const promptExamples = byId("generator-prompt-examples");
+
+    function updateDocumentFields() {
+        const kind = documentKind.value;
+        const structured = kind !== "auto" && kind !== "free";
+        documentFields.hidden = !structured;
+        documentFields.open = structured;
+        generatorPrompt.required = !structured;
+        promptRequired.hidden = structured;
+        promptExamples.hidden = structured;
+        for (const field of serviceFields) {
+            const applies = field.dataset.serviceDocumentField.split(" ").includes(kind);
+            field.hidden = !applies;
+            field.querySelector("input").disabled = !applies;
+        }
+    }
+
+    documentKind.addEventListener("change", updateDocumentFields);
+    window.addEventListener("pageshow", updateDocumentFields);
+    updateDocumentFields();
+}
+
 byId("generator-template")?.addEventListener("change", (event) => {
     const option = event.currentTarget.selectedOptions[0];
     if (!option?.value) return;

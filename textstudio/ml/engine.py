@@ -5,11 +5,11 @@ from secrets import randbelow
 from threading import Lock
 
 from .corpus import build_corpus
-from .generator import generate_sentences, render_paragraphs, topical_sentences
+from .generator import generate_sentences, prompt_topics, render_paragraphs, topical_sentences
 from .ngram import NGramModel
 from .options import MAX_SEED, GenerationOptions, ModelError, bounded_integer, normalize_prompt
 from .quality import evaluate_corpus, quality_report
-from .text import topic_words, words_and_punctuation
+from .text import words_and_punctuation
 
 
 MODEL_NAME = "Интерполированная словная n-граммная модель"
@@ -59,18 +59,33 @@ class Engine:
         actual_seed = seed if seed is not None else randbelow(MAX_SEED + 1)
         corpus = build_corpus(domain, documents)
         model = self._model(corpus, options.order)
-        requested = topic_words(words_and_punctuation(normalized))
-        related = topical_sentences(model, corpus, requested)
+        tokens = words_and_punctuation(normalized)
+        requested = prompt_topics(tokens)
+        detailed_request = len(requested) >= 4
+        require_strong = detailed_request and options.domain == "business" and not corpus.imported_documents
+        related = topical_sentences(
+            model, corpus, requested, prompt_tokens=tokens, require_strong=require_strong,
+        )
+        known_topics = requested & model.topic_frequency.keys()
+        if (detailed_request and len(known_topics) < 2) or (require_strong and not related):
+            raise ModelError(
+                "В выбранном корпусе мало примеров по теме. Добавьте подходящие тексты "
+                "или используйте форму служебного документа."
+            )
         # На тематической выборке проверяем длинные переходы по корпусу,
         # сохраняя выбранный пользователем порядок для расчёта вероятностей.
         active_model = NGramModel(related, 5) if related else model
-        candidates = generate_sentences(active_model, requested, options, actual_seed)
-        if not candidates and related:
+        candidates = generate_sentences(active_model, requested, options, actual_seed, require_strong=require_strong)
+        if not candidates and related and not require_strong:
             candidates = generate_sentences(model, requested, options, actual_seed)
-        if not candidates:
+        # Сохраняем свободную генерацию для коротких общих подсказок.
+        if not candidates and not detailed_request:
             candidates = generate_sentences(model, set(), options, actual_seed)
         if not candidates:
-            raise ModelError("Не удалось построить предложение. Попробуйте повысить лимит слов.")
+            raise ModelError(
+                "Не удалось построить текст по теме. Уточните запрос, добавьте тематические примеры "
+                "или увеличьте лимит слов."
+            )
         metrics = quality_report(model, candidates, requested)
         metrics.update({
             "algorithm": MODEL_NAME,

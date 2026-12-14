@@ -1,10 +1,17 @@
 {% extends 'base.html' %}
 {% from '_ui.html' import icon, csrf_field, page_head, genre_options, entity_options %}
+{% macro service_field(values, name, label, kinds, maximum=170, input_type='text', example='') %}
+<label class="field" data-service-document-field="{{ kinds }}">{{ label }}
+    <input name="{{ name }}" type="{{ input_type }}"{% if input_type == 'text' %} maxlength="{{ maximum }}"{% endif %}{% if example %} placeholder="{{ example }}"{% endif %} value="{{ values.get(name, '') }}">
+</label>
+{% endmacro %}
 {% block title %}Генератор · TextStudio{% endblock %}
 {% block topbar %}Генератор{% endblock %}
 {% block content %}
 {% set preferences = settings|default({}) %}
 {% set values = form|default({}) %}
+{% set document_kind = values.get('document_kind', 'auto') %}
+{% set service_document = document_kind in ('visit_memo', 'reschedule', 'registration') %}
 {{ page_head('Генератор текста', 'Задайте тему и параметры. Модель подготовит черновик, который можно отредактировать и сохранить.') }}
 <form class="editor-grid" method="post" action="/generate" data-busy>
     {{ csrf_field(csrf_token) }}
@@ -13,11 +20,41 @@
             <header class="card-head"><div><h2>Тема и подсказка</h2><p>Уточните аудиторию, цель или требования к тексту.</p></div><div class="square-icon">{{ icon('spark') }}</div></header>
             <div class="form-content stack-form">
                 <label class="field"><span>Заголовок <span class="field-optional">необязательно</span></span><input name="title" maxlength="150" value="{{ values.get('title', '') }}" placeholder="Например, план рабочей недели"></label>
-                <label class="field"><span>Запрос <span class="required" aria-hidden="true">*</span></span>
-                    <textarea name="prompt" id="generator-prompt" rows="6" maxlength="500" required aria-describedby="prompt-counter" data-length-counter="prompt-counter" placeholder="Напишите, о чём должен быть текст.">{{ values.get('prompt', '') }}</textarea>
-                    <span class="field-end"><span>Текст запроса используется для подбора начального контекста.</span><span id="prompt-counter">{{ values.get('prompt', '')|length }}/500</span></span>
+                <label class="field">Вид документа
+                    <select name="document_kind" id="generator-document-kind" aria-controls="generator-document-fields">
+                        {% for key, label in (
+                            ('auto', 'Определить по запросу'),
+                            ('free', 'Свободный текст'),
+                            ('visit_memo', 'Памятка перед визитом'),
+                            ('reschedule', 'Уведомление о переносе визита'),
+                            ('registration', 'Подтверждение регистрации заявки')
+                        ) %}
+                        <option value="{{ key }}"{% if document_kind == key %} selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
                 </label>
-                <div class="example-panel">
+                <details class="form-details" id="generator-document-fields"{% if service_document %} open{% endif %}>
+                    <summary>Реквизиты документа</summary>
+                    <p class="field-label">Заполните поля для выбранного вида документа.</p>
+                    <div class="form-grid">
+                        {{ service_field(values, 'visit_day', 'День или дата визита', 'visit_memo reschedule', 60, example='Например, пятница') }}
+                        {{ service_field(values, 'previous_day', 'Прежний день визита (необязательно)', 'reschedule', 60) }}
+                        {{ service_field(values, 'visit_start', 'Начало визита', 'visit_memo reschedule', input_type='time') }}
+                        {{ service_field(values, 'visit_end', 'Окончание визита', 'visit_memo reschedule', input_type='time') }}
+                        {{ service_field(values, 'access_instruction', 'Инструкция по доступу', 'visit_memo', example='Освободите доступ к оборудованию') }}
+                        {{ service_field(values, 'change_reason', 'Причина переноса', 'reschedule') }}
+                        {{ service_field(values, 'reply_instruction', 'Действие клиента', 'visit_memo reschedule', example='Подтвердите время ответом на письмо') }}
+                        {{ service_field(values, 'request_number', 'Номер заявки', 'registration', 40) }}
+                        {{ service_field(values, 'request_subject', 'Назначение заявки (необязательно)', 'registration', example='диагностику оборудования') }}
+                        {{ service_field(values, 'materials', 'Что нужно прислать', 'registration', example='Модель и фотографию оборудования') }}
+                        {{ service_field(values, 'followup', 'Что произойдёт дальше', 'registration', example='После получения сведений согласуем выезд') }}
+                    </div>
+                </details>
+                <label class="field"><span>Запрос <span class="required" id="generator-prompt-required" aria-hidden="true"{% if service_document %} hidden{% endif %}>*</span></span>
+                    <textarea name="prompt" id="generator-prompt" rows="6" maxlength="500" aria-describedby="prompt-counter" data-length-counter="prompt-counter" placeholder="Напишите, о чём должен быть текст.">{{ values.get('prompt', '') }}</textarea>
+                    <span class="field-end"><span>Укажите задачу и обязательные сведения.</span><span id="prompt-counter">{{ values.get('prompt', '')|length }}/500</span></span>
+                </label>
+                <div class="example-panel" id="generator-prompt-examples">
                     <p class="field-label">Примеры запросов</p>
                     <div class="chips">
                         <button class="chip" type="button" data-prompt="Как организовать рабочую неделю?" data-genre="general">План недели</button>

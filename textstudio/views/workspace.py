@@ -7,6 +7,8 @@ from flask import Blueprint, flash, g, redirect, render_template, request, send_
 
 from ..export import FORMATS, build_generation, build_statistics
 from ..ml import GenerationOptions, ModelError
+from ..ml.options import normalize_prompt
+from ..service_documents import KIND_LABELS, MODEL_NAME as SERVICE_MODEL_NAME, OPENINGS, resolve_document
 from ..store import AppError, Conflict, NotFound, ValidationError
 from .common import checkbox, clean_search, engine, form_redirect, form_values, integer, optional_id, signed_in, store
 
@@ -39,6 +41,15 @@ def generator_initial(user, query):
         key: preferences['default_' + key]
         for key in FORM_PARAMETERS if 'default_' + key in preferences
     }
+    source_id = optional_id(query, 'source_id')
+    if source_id is not None:
+        source = library.get_generation(user, source_id)
+        initial = source['revisions'][-1]['metrics'] if source['revisions'] else {}
+        document = initial.get('service_document')
+        if document:
+            fields.update(document['fields'])
+            fields.update({key: source[key] for key in FORM_PARAMETERS})
+            fields.update(document_kind=document['kind'], prompt=source['prompt'], title=source['title'])
     prefill = optional_id(query, 'profile_id')
     if prefill is not None:
         selected = library.get_model_profile(user, prefill)
@@ -90,12 +101,17 @@ def generation_references(library, user, fields):
 
 def assemble_variants(user, fields):
     library = store()
-    prompt = ' '.join(fields.get('prompt', '').split())
+    raw_prompt = fields.get('prompt', '')
+    mode = fields.get('document_kind') or 'auto'
+    prompt = normalize_prompt(raw_prompt) if raw_prompt.strip() or mode in {'auto', 'free'} else ''
     title = fields.get('title', '').strip()
     if len(title) > 150:
         raise ValidationError('Заголовок должен содержать до 150 символов.')
-    title = title or (prompt if len(prompt) <= 90 else prompt[:87].rstrip() + '…')
     options = generation_options(fields)
+    document = resolve_document(fields, prompt, options.domain)
+    if document and not prompt:
+        prompt = KIND_LABELS[document.kind]
+    title = title or (prompt if len(prompt) <= 90 else prompt[:87].rstrip() + '…')
     count = integer(fields.get('variants', 1), label='Количество вариантов', maximum=5)
     references, documents = generation_references(library, user, fields)
     first_seed = options.seed if options.seed is not None else secrets.randbelow(MAX_SEED + 1)
@@ -103,10 +119,14 @@ def assemble_variants(user, fields):
     for index in range(count):
         seed = (first_seed + index) % (MAX_SEED + 1)
         started = perf_counter()
-        result = engine().generate(
-            prompt, domain=options.domain, order=options.order, temperature=options.temperature,
-            top_k=options.top_k, max_words=options.max_words, seed=seed, documents=documents,
-        )
+        if document:
+            opening = (first_seed + index) % len(OPENINGS)
+            result = document.generate(seed=seed, opening=opening, max_words=options.max_words)
+        else:
+            result = engine().generate(
+                prompt, domain=options.domain, order=options.order, temperature=options.temperature,
+                top_k=options.top_k, max_words=options.max_words, seed=seed, documents=documents,
+            )
         # Фиксируем ровно те настройки, которые определили результат, для повторного запуска.
         results.append({
             'title': title if count == 1 else f'{title[:135]} · {index + 1}',
@@ -122,7 +142,7 @@ def assemble_variants(user, fields):
             'word_count': result['word_count'],
             'sentence_count': result['sentence_count'],
             'metrics': result['metrics'],
-            'model_name': MODEL_NAME,
+            'model_name': SERVICE_MODEL_NAME if document else MODEL_NAME,
             'elapsed_ms': round((perf_counter() - started) * 1000),
             'tag_names': fields.get('tags', ''),
             **references,

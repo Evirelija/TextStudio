@@ -13,6 +13,7 @@ from .text import (
     is_word,
     only_words,
     render_sentence,
+    stem,
     topic_words,
     word_bigrams,
 )
@@ -24,32 +25,59 @@ MAX_OUTPUT_SENTENCES = 26
 SENTENCES_PER_PARAGRAPH = 3
 TOPICAL_SENTENCE_LIMIT = 64
 MIN_TOPICAL_SENTENCES = 4
+REQUEST_WORDS = topic_words((
+    "напиши", "напишите", "подготовь", "подготовьте", "составь", "составьте",
+    "сгенерируй", "сгенерируйте", "создай", "создайте", "укажи", "укажите",
+    "объясни", "объясните", "попроси", "попросите", "сообщи", "сообщите",
+    "расскажи", "расскажите", "предложи", "предложите", "кратко", "краткую",
+    "пожалуйста",
+))
 
 
-def topical_sentences(model, corpus, requested):
+def prompt_topics(tokens):
+    # Формулировки задания не должны вытеснять слова, определяющие содержание.
+    return topic_words(tokens) - REQUEST_WORDS
+
+
+def _topic_pairs(tokens, topics):
+    words = tuple(stem(token) if is_word(token) else "" for token in tokens)
+    return {(first, second) for first, second in zip(words, words[1:])
+            if first != second and first in topics and second in topics}
+
+
+def topical_sentences(model, corpus, requested, *, prompt_tokens=(), require_strong=False):
     """Ограничивает генерацию подходящими предложениями из полного корпуса."""
     topics = requested & model.topic_frequency.keys()
     if not topics:
         return ()
     weights = {topic: model.topic_weight(topic) for topic in topics}
+    phrases = _topic_pairs(prompt_tokens, topics)
     related = []
     for index, anchor in enumerate(model.anchors):
         hits = topics & anchor.vocabulary
         if hits:
             weight = sum(weights[topic] for topic in sorted(hits))
-            related.append((index, weight, len(hits)))
+            phrase_hits = (
+                len(phrases & _topic_pairs(corpus.sentences[index], hits))
+                if phrases and len(hits) >= 2
+                else 0
+            )
+            related.append((index, weight, len(hits), phrase_hits))
     imported = [item for item in related if item[0] >= corpus.builtin_sentences]
     # Если пользовательский материал достаточно близок к запросу, не даём
     # гораздо большему встроенному корпусу вытеснить подходящие примеры.
     minimum_overlap = min(2, len(topics))
     if len(imported) >= MIN_TOPICAL_SENTENCES and sum(
-        hits >= minimum_overlap for _, _, hits in imported
+        hits >= minimum_overlap for _, _, hits, _ in imported
     ) >= 2:
         related = imported
+    if require_strong:
+        # Случайное совпадение одного слова не подтверждает тему подробного запроса.
+        related = [item for item in related if item[2] >= 2]
     if len(related) < MIN_TOPICAL_SENTENCES:
         return ()
-    ranked = sorted(related, key=lambda item: (-item[1], item[0]))[:TOPICAL_SENTENCE_LIMIT]
-    return tuple(corpus.sentences[index] for index, _, _ in ranked)
+    ranked = sorted(related, key=lambda item: (-item[3], -item[1], item[0]))[:TOPICAL_SENTENCE_LIMIT]
+    return tuple(corpus.sentences[index] for index, _, _, _ in ranked)
 
 
 def _stack_for(tokens):
@@ -170,7 +198,7 @@ def _candidate_opening(themed, general, trial, rng):
     return rng.choices(openings, weights=weights, k=1)[0][0]
 
 
-def _best_candidate(model, options, rng, upper, topics, focus, continuation, recent_bigrams, seen):
+def _best_candidate(model, options, rng, upper, topics, focus, continuation, recent_bigrams, seen, *, require_strong):
     themed = model.opening_options(topics, upper)
     general = _general_openings(model, upper)
     used_openings = {words[:2] for words in seen}
@@ -179,6 +207,7 @@ def _best_candidate(model, options, rng, upper, topics, focus, continuation, rec
     best = None
     best_rating = float("-inf")
     generated = set()
+    minimum_hits = 2 if require_strong else min(1, len(topics))
     for trial in range(CANDIDATE_COUNT):
         opening = _candidate_opening(themed, general, trial, rng)
         candidate = _complete_candidate(model, opening, upper, options, rng)
@@ -187,10 +216,16 @@ def _best_candidate(model, options, rng, upper, topics, focus, continuation, rec
         words = only_words(candidate.tokens)
         if words in seen or words in generated:
             continue
-        if topics and not (topic_words(candidate.tokens) & topics):
+        keywords = topic_words(candidate.tokens)
+        hits = keywords & topics
+        if len(hits) < minimum_hits:
+            continue
+        # После первого предложения продолжаем тему только при новом совпадении
+        # с запросом или при содержательной связи с предыдущим предложением.
+        if require_strong and seen and not (hits & focus or keywords & continuation):
             continue
         generated.add(words)
-        evaluation = rank_candidate(model, candidate, focus, continuation, recent_bigrams)
+        evaluation = rank_candidate(model, candidate, focus or topics, continuation, recent_bigrams)
         if evaluation.total > best_rating:
             best = candidate
             best_rating = evaluation.total
@@ -204,7 +239,7 @@ def _continuity_topics(model, previous, preferred):
     return set(sorted(topics, key=lambda key: (-model.topic_weight(key), key))[:4])
 
 
-def generate_sentences(model, requested, options, seed):
+def generate_sentences(model, requested, options, seed, *, require_strong=False):
     rng = Random(seed)
     selected = []
     recent_bigrams = set()
@@ -219,10 +254,11 @@ def generate_sentences(model, requested, options, seed):
         budget = min(MAX_WORDS_PER_SENTENCE, options.max_words - word_count)
         if budget < 5:
             break
-        focus = preferred - covered or preferred
+        focus = preferred - covered
         continuation = _continuity_topics(model, selected, preferred)
         candidate = _best_candidate(
             model, options, rng, budget, preferred, focus, continuation, recent_bigrams, seen,
+            require_strong=require_strong,
         )
         if candidate is None:
             break
